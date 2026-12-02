@@ -9,7 +9,6 @@ import {
   Lock,
   Plus,
   Send,
-  Users,
 } from 'lucide-react';
 import { ACTIVITY_DOMAINS } from '../../data/yanbuPlanData';
 import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from '../../types';
@@ -99,6 +98,38 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       return { prog, status, seatStats, domainMeta };
     })
     .filter((item) => item.status !== 'completed');
+
+  // Honor Roll: Registered school students only, with > 0 certified hours, sorted by most hours
+  const isSchoolStudent = (stu: Student) => {
+    if (stu.id.startsWith('stu-') || stu.name.trim().startsWith('طالب موهوب')) {
+      return false;
+    }
+    const school = (stu.schoolName || '').trim();
+    if (!school) return true;
+    return school.includes('ابن الجوزي');
+  };
+
+  const honorRollStudents = students
+    .filter(isSchoolStudent)
+    .map((stu) => {
+      const completedRegs = registrations.filter(
+        (r) => r.studentId === stu.id && r.attendanceStatus === 'completed'
+      );
+      const certifiedHours = completedRegs.reduce((sum, r) => sum + (r.hoursAwarded || 0), 0);
+      return {
+        ...stu,
+        certifiedHours,
+        certifiedCount: completedRegs.length,
+      };
+    })
+    .filter((stu) => stu.certifiedHours > 0)
+    .sort(
+      (a, b) =>
+        b.certifiedHours - a.certifiedHours ||
+        b.certifiedCount - a.certifiedCount ||
+        a.name.localeCompare(b.name, 'ar')
+    )
+    .slice(0, 5);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -246,7 +277,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </div>
         </div>
 
-        {/* Top Volunteers */}
+        {/* Top Volunteers (School Honor Roll) */}
         <div className="bg-[#ffffff] rounded-3xl p-6 sm:p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between mb-3">
@@ -256,48 +287,51 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               <Award className="w-4 h-4 text-amber-500" />
             </div>
 
-            {students.length === 0 ? (
+            {honorRollStudents.length === 0 ? (
               <div className="py-10 px-4 text-center bg-[#f5f5f7]/70 rounded-2xl border border-dashed border-black/[0.08] space-y-1.5">
-                <Users className="w-7 h-7 text-[#86868b] mx-auto opacity-45" />
+                <Award className="w-7 h-7 text-[#86868b] mx-auto opacity-45" />
                 <p className="text-[13px] font-semibold text-[#1d1d1f]">
-                  لا يوجد طلاب مضافون حالياً
+                  لا توجد ساعات معتمدة لطلاب المدرسة بعد
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-black/[0.04]">
-                {[...students]
-                  .sort(
-                    (a, b) =>
-                      b.totalHours - a.totalHours ||
-                      b.completedTasksCount - a.completedTasksCount
-                  )
-                  .slice(0, 5)
-                  .map((s, idx) => (
-                    <div key={s.id} className="py-2.5 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="w-6 h-6 rounded-full bg-[#f5f5f7] text-[#1d1d1f] text-[11px] font-semibold flex items-center justify-center font-mono border border-black/[0.04]">
-                          {idx + 1}
+                {honorRollStudents.map((s, idx) => (
+                  <div key={s.id} className="py-2.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center font-mono shrink-0 border ${
+                          idx === 0
+                            ? 'bg-amber-100 text-amber-800 border-amber-300'
+                            : idx === 1
+                            ? 'bg-slate-100 text-slate-700 border-slate-300'
+                            : idx === 2
+                            ? 'bg-orange-100 text-orange-800 border-orange-300'
+                            : 'bg-[#f5f5f7] text-[#1d1d1f] border-black/[0.04]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <span className="text-[13px] font-semibold text-[#1d1d1f] block truncate">
+                          {s.name}
                         </span>
-                        <div>
-                          <span className="text-[13px] font-semibold text-[#1d1d1f] block">
-                            {s.name}
-                          </span>
-                          <span className="text-[11px] text-[#86868b] block">
-                            {s.stage === 'primary' ? 'ابتدائي' : 'متوسط'} · {s.grade}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="text-left font-mono tabular-nums">
-                        <span className="text-[13px] font-bold text-[#0071e3] block">
-                          {s.totalHours}س
-                        </span>
-                        <span className="text-[10px] text-[#86868b] block">
-                          {s.badgeLevel}
+                        <span className="text-[11px] text-[#86868b] block truncate">
+                          {s.stage === 'primary' ? 'ابتدائي' : 'متوسط'} · {s.grade}
                         </span>
                       </div>
                     </div>
-                  ))}
+
+                    <div className="text-left font-mono tabular-nums shrink-0">
+                      <span className="text-[13px] font-bold text-[#0071e3] block">
+                        {s.certifiedHours}س
+                      </span>
+                      <span className="text-[10px] text-[#86868b] block">
+                        {s.certifiedCount} مبادرة
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
