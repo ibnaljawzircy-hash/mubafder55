@@ -739,14 +739,14 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   let zIndex = 30;
 
                   if (offset === -2) {
-                    baseTranslateY = -248;
-                    scale = 0.82;
+                    baseTranslateY = -256;
+                    scale = 0.84;
                     opacity = 0;
                     zIndex = 10;
                   } else if (offset === -1) {
-                    baseTranslateY = -132;
-                    scale = 0.90;
-                    opacity = isCompleted ? 0.62 : 0.78;
+                    baseTranslateY = -146;
+                    scale = 0.91;
+                    opacity = isCompleted ? 0.36 : 0.5;
                     zIndex = 20;
                   } else if (offset === 0) {
                     baseTranslateY = 0;
@@ -754,13 +754,13 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                     opacity = 1;
                     zIndex = 30;
                   } else if (offset === 1) {
-                    baseTranslateY = 184;
-                    scale = 0.90;
-                    opacity = isCompleted ? 0.62 : 0.78;
+                    baseTranslateY = 168;
+                    scale = 0.91;
+                    opacity = isCompleted ? 0.36 : 0.5;
                     zIndex = 20;
                   } else if (offset === 2) {
-                    baseTranslateY = 298;
-                    scale = 0.82;
+                    baseTranslateY = 290;
+                    scale = 0.84;
                     opacity = 0;
                     zIndex = 10;
                   }
@@ -783,6 +783,8 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                         transform: `translate3d(0, calc(-50% + ${baseTranslateY + liveShift}px), 0) scale(${scale})`,
                         opacity,
                         zIndex,
+                        isolation: 'isolate',
+                        backfaceVisibility: 'hidden',
                         transition: isWheelDragging
                           ? 'none'
                           : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms cubic-bezier(0.16, 1, 0.3, 1)',
@@ -791,15 +793,15 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                       className={`absolute inset-x-1 sm:inset-x-14 top-1/2 h-[228px] sm:h-[252px] rounded-3xl p-4 sm:p-5 flex flex-col justify-between cursor-pointer group ${
                         isCenter
                           ? isOngoing && !isLockedBySeats
-                            ? 'bg-gradient-to-br from-white via-emerald-50/30 to-emerald-100/35 border-2 border-emerald-400 shadow-[0_14px_38px_rgba(16,185,129,0.16)]'
+                            ? 'bg-[#ffffff] bg-gradient-to-br from-[#ffffff] via-[#f6fdf9] to-[#ecfdf5] border-2 border-emerald-400 shadow-[0_20px_48px_rgba(16,185,129,0.18)]'
                             : isCompleted || isLockedBySeats
-                            ? 'bg-[#fafafa] border border-stone-300 shadow-[0_12px_32px_rgba(0,0,0,0.06)]'
-                            : 'bg-[#ffffff] border border-black/[0.08] shadow-[0_14px_38px_rgba(0,0,0,0.08)]'
+                            ? 'bg-[#fafafa] border border-stone-300 shadow-[0_18px_40px_rgba(0,0,0,0.08)]'
+                            : 'bg-[#ffffff] border border-black/[0.10] shadow-[0_20px_48px_rgba(0,0,0,0.10)]'
                           : isCompleted || isLockedBySeats
-                          ? 'bg-[#f8f8fa] border border-stone-200/80 shadow-xs'
+                          ? 'bg-[#f4f4f6] border border-stone-200 shadow-xs'
                           : isOngoing
-                          ? 'bg-[#ffffff] border border-emerald-300/80 shadow-sm'
-                          : 'bg-[#ffffff] border border-black/[0.06] shadow-sm'
+                          ? 'bg-[#ffffff] border border-emerald-200 shadow-xs'
+                          : 'bg-[#ffffff] border border-black/[0.06] shadow-xs'
                       }`}
                     >
                       <div className="space-y-1.5 sm:space-y-2 min-w-0">
@@ -1101,9 +1103,9 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
               <>
                 <div className={`rounded-3xl p-6 sm:p-8 border shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4 transition-all ${
                   isSelectedProgCompleted || isSelectedLockedBySeats
-                    ? 'bg-[#fafafa]/90 border-dashed border-stone-300'
+                    ? 'bg-[#fafafa] border-dashed border-stone-300'
                     : isSelectedProgOngoing
-                    ? 'bg-gradient-to-br from-white via-emerald-50/15 to-emerald-100/20 border-2 border-emerald-400 shadow-[0_8px_24px_rgba(16,185,129,0.08)]'
+                    ? 'bg-[#ffffff] bg-gradient-to-br from-[#ffffff] via-[#f7fef9] to-[#ecfdf5] border-2 border-emerald-400 shadow-[0_8px_24px_rgba(16,185,129,0.08)]'
                     : 'bg-[#ffffff] border-black/[0.04]'
                 }`}>
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
