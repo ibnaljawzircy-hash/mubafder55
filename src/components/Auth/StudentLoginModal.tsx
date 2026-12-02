@@ -25,8 +25,17 @@ export const StudentLoginModal: React.FC<StudentLoginModalProps> = ({
     e.preventDefault();
     setError(null);
 
-    const cleanMobile = mobile.trim().replace(/[\s-]/g, '').replace(/^0/, '');
-    const cleanLast5 = last5Digits.trim().replace(/\D/g, '');
+    const normalizeDigits = (val: string) =>
+      val.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const normalizeMobile = (raw: string) =>
+      normalizeDigits(raw)
+        .replace(/\D/g, '')
+        .replace(/^00966/, '')
+        .replace(/^966/, '')
+        .replace(/^0/, '');
+
+    const cleanMobile = normalizeMobile(mobile);
+    const cleanLast5 = normalizeDigits(last5Digits).replace(/\D/g, '');
 
     if (!cleanMobile || !cleanLast5) {
       setError('يرجى إدخال رقم الجوال وآخر 5 أرقام من رقم الجوال.');
@@ -43,27 +52,12 @@ export const StudentLoginModal: React.FC<StudentLoginModalProps> = ({
       return;
     }
 
-    // Match student by mobile
-    let matched = students.find((s) => {
-      const sMobile = s.mobile.trim().replace(/[\s-]/g, '').replace(/^0/, '');
-      return sMobile === cleanMobile;
-    });
+    // Match student by registered mobile number
+    const matched = students.find((s) => normalizeMobile(s.mobile) === cleanMobile);
 
-    // If new student, create profile dynamically so user is never blocked
     if (!matched) {
-      matched = {
-        id: `stu-${cleanMobile}`,
-        name: `طالب موهوب (${cleanMobile.slice(-4)})`,
-        mobile: mobile.startsWith('0') ? mobile : `0${mobile}`,
-        stage: 'intermediate',
-        grade: 'المرحلة الدراسية',
-        classroom: 'موهوبين',
-        schoolName: 'مدرسة ابن الجوزي للموهوبين',
-        totalHours: 0,
-        completedTasksCount: 0,
-        registeredDate: new Date().toISOString().slice(0, 10),
-        badgeLevel: 'متطوع جديد',
-      };
+      setError('عذراً، هذا الرقم غير مسجل. يرجى استخدام رقم الجوال المعتمد للتواصل في المدرسة.');
+      return;
     }
 
     onLoginSuccess(matched);

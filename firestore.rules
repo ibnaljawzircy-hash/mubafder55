@@ -59,7 +59,7 @@ service cloud.firestore {
       return data.keys().hasAll(['name', 'domain', 'stage', 'gregorianDate'])
         && data.keys().hasOnly([
           'id', 'name', 'domain', 'domainName', 'stage', 'stageLabel',
-          'month', 'gregorianDate', 'hijriDate', 'organizer', 'description', 'status', 'maxSeats'
+          'month', 'gregorianDate', 'hijriDate', 'organizer', 'description', 'status', 'maxSeats', 'hours'
         ])
         && isOptionalString(data, 'id', 128)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 300
@@ -73,7 +73,8 @@ service cloud.firestore {
         && isOptionalString(data, 'organizer', 200)
         && isOptionalString(data, 'description', 3000)
         && (!('status' in data) || (data.status is string && data.status in ['ongoing', 'upcoming', 'completed']))
-        && (!('maxSeats' in data) || (data.maxSeats is number && data.maxSeats >= 0 && data.maxSeats <= 10000));
+        && (!('maxSeats' in data) || (data.maxSeats is number && data.maxSeats >= 0 && data.maxSeats <= 10000))
+        && (!('hours' in data) || (data.hours is number && data.hours >= 0 && data.hours <= 1000));
     }
 
     function isValidTask(data) {

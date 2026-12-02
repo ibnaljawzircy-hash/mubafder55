@@ -48,7 +48,7 @@ interface ProgramsExplorerProps {
   students: Student[];
   currentStudent: Student | null;
   isSupervisor?: boolean;
-  onAddProgram: (program: Omit<ActivityProgram, 'id'>) => void;
+  onAddProgram: (program: Omit<ActivityProgram, 'id'>) => ActivityProgram | void;
   onBatchAddPrograms?: (programs: ActivityProgram[], tasks: VolunteerTask[]) => void;
   onUpdateProgram?: (program: ActivityProgram) => void;
   onDeleteProgram?: (programId: string) => void;
@@ -379,7 +379,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
         title: `المشاركة والتطوع في ${progToJoin.name}`,
         description: progToJoin.description,
         stage: progToJoin.stage,
-        hours: 2,
+        hours: progToJoin.hours && progToJoin.hours > 0 ? progToJoin.hours : 2,
         maxVolunteers: progToJoin.maxSeats && progToJoin.maxSeats > 0 ? progToJoin.maxSeats : 25,
         date: progToJoin.gregorianDate.replace(/\//g, '-'),
         time: '08:00 ص - 10:00 ص',
@@ -458,16 +458,10 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
         <div className="space-y-3 sm:space-y-4">
           {/* Header Title & Subtitle + Supervisor Add Button */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 px-1">
-            <div className="text-center sm:text-right space-y-0.5 sm:space-y-1">
-              <span className="text-[10.5px] sm:text-[12px] font-semibold text-[#86868b] tracking-wide uppercase block">
-                منصة مبادر بمدرسة ابن الجوزي للموهوبين
-              </span>
-              <h1 className="text-xl sm:text-3xl font-semibold text-[#1d1d1f] tracking-tight leading-snug">
-                بادر بالتطوع، وكن جزءاً من التغيير في مجتمعك المدرسي.
+            <div className="text-center sm:text-right">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[#1d1d1f] tracking-tight leading-snug">
+                بادر بالتطوع واصنع الأثر
               </h1>
-              <p className="text-[12px] sm:text-[14px] text-[#86868b] leading-snug">
-                عطاء يصنع الفرق في ذاتك ومهاراتك ومجتمعك
-              </p>
             </div>
 
             {isEffectiveSupervisor && (
@@ -707,7 +701,12 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   if (Math.abs(offset) > 2) return null;
 
                   const progTasks = tasks.filter((t) => t.programId === prog.id);
-                  const hours = progTasks.length > 0 ? Math.max(...progTasks.map((t) => t.hours)) : 2;
+                  const hours =
+                    progTasks.length > 0
+                      ? Math.max(...progTasks.map((t) => t.hours))
+                      : prog.hours && prog.hours > 0
+                      ? prog.hours
+                      : 2;
                   const progStatus = getProgramStatus(prog);
                   const isCompleted = progStatus === 'completed';
                   const isOngoing = progStatus === 'ongoing';
@@ -1052,12 +1051,9 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
               </div>
             </div>
           ) : programs.length === 0 ? (
-            <div className="text-center py-16 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8">
-              <BookOpen className="w-10 h-10 text-[#86868b] mx-auto mb-2 opacity-40" />
-              <h3 className="text-base font-semibold text-[#1d1d1f]">لا توجد مبادرات مطروحة حالياً</h3>
-              <p className="text-[13px] text-[#86868b] mt-1 mb-4">
-                سيتم إدراج المبادرات وفق الخطة المركزية للأنشطة الطلابية.
-              </p>
+            <div className="text-center py-14 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8 space-y-3">
+              <BookOpen className="w-10 h-10 text-[#86868b] mx-auto opacity-40" />
+              <h3 className="text-base font-semibold text-[#1d1d1f]">لا توجد مبادرات حالياً</h3>
               {isEffectiveSupervisor && (
                 <button
                   onClick={() => setIsAddProgramOpen(true)}
@@ -1278,28 +1274,18 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
 
                 {/* Locked banner if completed or seats full */}
                 {isSelectedProgCompleted ? (
-                  <div className="flex items-center gap-3 bg-stone-100/90 border border-stone-200 text-stone-700 rounded-2xl p-4 animate-in fade-in">
-                    <Lock className="w-5 h-5 text-stone-500 shrink-0" />
-                    <div>
-                      <span className="font-semibold text-[13px] block">
-                        هذه المبادرة منتهية ومقفلة
-                      </span>
-                      <span className="text-[12px] text-stone-600">
-                        اكتملت هذه الفعالية وفق الخطة الزمنية وتم إغلاق باب التسجيل والمشاركة.
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-2.5 bg-stone-100/90 border border-stone-200 text-stone-700 rounded-2xl px-4 py-3 animate-in fade-in">
+                    <Lock className="w-4 h-4 text-stone-500 shrink-0" />
+                    <span className="font-semibold text-[13px]">
+                      مبادرة منتهية · التسجيل مغلق
+                    </span>
                   </div>
                 ) : isSelectedLockedBySeats ? (
-                  <div className="flex items-center gap-3 bg-rose-50/90 border border-rose-200 text-rose-900 rounded-2xl p-4 animate-in fade-in">
-                    <Lock className="w-5 h-5 text-rose-600 shrink-0" />
-                    <div>
-                      <span className="font-semibold text-[13px] block">
-                        تم قفل التسجيل تلقائياً لاكتمال المقاعد ({selectedSeatStats.occupiedSeats} / {selectedSeatStats.maxSeats})
-                      </span>
-                      <span className="text-[12px] text-rose-700">
-                        تم استيفاء جميع المقاعد المخصصة لهذه المبادرة.
-                      </span>
-                    </div>
+                  <div className="flex items-center gap-2.5 bg-rose-50/90 border border-rose-200 text-rose-900 rounded-2xl px-4 py-3 animate-in fade-in">
+                    <Lock className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span className="font-semibold text-[13px]">
+                      اكتمل العدد وتم قفل التسجيل ({selectedSeatStats.occupiedSeats} / {selectedSeatStats.maxSeats})
+                    </span>
                   </div>
                 ) : null}
               </>
@@ -1310,40 +1296,25 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
           {currentStudentProgramReg && (
             <div className="animate-in fade-in duration-200">
               {currentStudentProgramReg.attendanceStatus === 'completed' ? (
-                <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl p-4">
-                  <Award className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <div>
-                    <span className="font-semibold text-[13px] block">
-                      تم اعتماد وتوثيق ساعاتك في هذه المبادرة ({currentStudentProgramReg.hoursAwarded} ساعات)!
-                    </span>
-                    <span className="text-[12px] text-emerald-700">
-                      تم توثيق مشاركتك بنجاح واعتمادها في سجلك وشهادتك الرسمية.
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3">
+                  <Award className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-semibold text-[13px]">
+                    تم اعتماد ساعاتك ({currentStudentProgramReg.hoursAwarded} ساعات)
+                  </span>
                 </div>
               ) : currentStudentProgramReg.approvalStatus === 'approved' || currentStudentProgramReg.attendanceStatus === 'attended' ? (
-                <div className="flex items-center gap-3 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl p-4">
-                  <Check className="w-5 h-5 text-sky-600 shrink-0" />
-                  <div>
-                    <span className="font-semibold text-[13px] block">
-                      تمت موافقة المشرف على انضمامك للمبادرة!
-                    </span>
-                    <span className="text-[12px] text-sky-700">
-                      بانتظار مشاركتك في النشاط لاعتماد وتوثيق ساعاتك فور الانتهاء.
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl px-4 py-3">
+                  <Check className="w-4 h-4 text-sky-600 shrink-0" />
+                  <span className="font-semibold text-[13px]">
+                    تمت موافقة المشرف على انضمامك
+                  </span>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4">
-                  <Clock className="w-5 h-5 text-amber-600 shrink-0" />
-                  <div>
-                    <span className="font-semibold text-[13px] block">
-                      تم استلام طلب انضمامك للمبادرة بنجاح
-                    </span>
-                    <span className="text-[12px] text-amber-700">
-                      طلبك مسجل الآن لدى المشرف للموافقة، وسيتم اعتماد وتوثيق ساعاتك بعد انتهاء المبادرة والتأكد من مشاركتك.
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3">
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="font-semibold text-[13px]">
+                    طلب انضمامك بانتظار موافقة المشرف
+                  </span>
                 </div>
               )}
             </div>
@@ -1352,30 +1323,22 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
           {/* Tasks List */}
           <div className="space-y-4">
             <div className="flex items-center justify-between px-1">
-              <div>
-                <h2 className="text-lg font-semibold text-[#1d1d1f] tracking-tight">
-                  المهام التطوعية المطروحة ({tasksForSelectedProgram.length})
-                </h2>
-                <p className="text-[12px] text-[#86868b]">
-                  اضغط على المهمة للتسجيل برقم الجوال وآخر 5 أرقام من رقم الجوال
-                </p>
-              </div>
+              <h2 className="text-lg font-semibold text-[#1d1d1f] tracking-tight">
+                المهام التطوعية ({tasksForSelectedProgram.length})
+              </h2>
             </div>
 
             {tasksForSelectedProgram.length === 0 ? (
-              <div className="text-center py-16 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8">
-                <HeartHandshake className="w-10 h-10 text-[#86868b] mx-auto mb-2 opacity-40" />
-                <h3 className="text-base font-semibold text-[#1d1d1f]">لا توجد مهام تطوعية في هذه المبادرة بعد</h3>
-                <p className="text-[13px] text-[#86868b] mt-1 max-w-md mx-auto mb-4">
-                  سيتم فتح باب التطوع لهذه المبادرة قريباً وفق خطة الأنشطة الطلابية.
-                </p>
+              <div className="text-center py-12 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8 space-y-3">
+                <HeartHandshake className="w-9 h-9 text-[#86868b] mx-auto opacity-40" />
+                <h3 className="text-base font-semibold text-[#1d1d1f]">لا توجد مهام تطوعية بعد</h3>
                 {isEffectiveSupervisor && (
                   <button
                     onClick={() => setIsAddTaskOpen(true)}
                     className="px-4 py-2 bg-[#0071e3] text-white text-[13px] rounded-full cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>إضافة مهمة تطوعية (مشرف)</span>
+                    <span>إضافة مهمة تطوعية</span>
                   </button>
                 )}
               </div>
@@ -1511,11 +1474,8 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-black/[0.04] pb-4">
                 <div>
                   <h3 className="text-base sm:text-lg font-semibold text-[#1d1d1f]">
-                    الطلاب الذين طلبوا الانضمام لهذه المبادرة ({selectedProgramRegs.length})
+                    طلبات الانضمام ({selectedProgramRegs.length})
                   </h3>
-                  <p className="text-[12px] text-[#86868b]">
-                    الموافقة الفورية على الطلبات واعتماد الساعات بعد انتهاء المبادرة والتأكد من مشاركة الطالب.
-                  </p>
                   {(() => {
                     const supervisorSeats = getProgramSeatStats(selectedProgram, tasks, registrations);
                     return (
@@ -1580,7 +1540,11 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                         const student = students.find((s) => s.id === reg.studentId);
                         const mobile = reg.studentMobile || student?.mobile || '-';
                         const targetTask = tasks.find((t) => t.id === reg.taskId);
-                        const taskHours = targetTask?.hours || 2;
+                        const taskHours =
+                          targetTask?.hours ||
+                          (selectedProgram.hours && selectedProgram.hours > 0
+                            ? selectedProgram.hours
+                            : 2);
 
                         return (
                           <tr

@@ -24,6 +24,7 @@ export interface ActivityProgram {
   description: string;
   status?: 'ongoing' | 'upcoming' | 'completed';
   maxSeats?: number;
+  hours?: number;
 }
 
 export interface VolunteerTask {

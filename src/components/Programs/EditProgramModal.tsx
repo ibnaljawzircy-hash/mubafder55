@@ -29,6 +29,7 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<'ongoing' | 'upcoming' | 'completed' | 'auto'>('auto');
   const [maxSeats, setMaxSeats] = useState('');
+  const [hours, setHours] = useState('2');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
@@ -47,6 +48,11 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
         typeof program.maxSeats === 'number' && program.maxSeats > 0
           ? String(program.maxSeats)
           : ''
+      );
+      setHours(
+        typeof program.hours === 'number' && program.hours > 0
+          ? String(program.hours)
+          : '2'
       );
       setShowDeleteConfirm(false);
     }
@@ -69,6 +75,7 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
         : 'المرحلة المتوسطة';
 
     const parsedSeats = parseInt(maxSeats, 10);
+    const parsedHours = parseFloat(hours);
 
     onUpdateProgram({
       ...program,
@@ -84,6 +91,7 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
       description: description.trim(),
       status: status === 'auto' ? undefined : status,
       maxSeats: !isNaN(parsedSeats) && parsedSeats > 0 ? parsedSeats : undefined,
+      hours: !isNaN(parsedHours) && parsedHours > 0 ? parsedHours : undefined,
     });
 
     onClose();
@@ -105,18 +113,13 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
           <X className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full bg-[#f5f5f7] flex items-center justify-center text-[#0071e3]">
             <Edit3 className="w-4 h-4" />
           </div>
-          <div>
-            <span className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wide">
-              لوحة المشرف
-            </span>
-            <h3 className="text-xl font-semibold text-[#1d1d1f] tracking-tight">
-              تعديل بيانات المبادرة
-            </h3>
-          </div>
+          <h3 className="text-xl font-semibold text-[#1d1d1f] tracking-tight">
+            تعديل بيانات المبادرة
+          </h3>
         </div>
 
         {showDeleteConfirm ? (
@@ -164,7 +167,7 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[12px] font-medium text-[#1d1d1f] mb-1">
-                تصنيف المبادرة (المجالات الثمانية) *
+                تصنيف المبادرة *
               </label>
               <select
                 value={domain}
@@ -178,9 +181,6 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
                   </option>
                 ))}
               </select>
-              <span className="block text-[10px] text-[#86868b] mt-1">
-                تحديث التصنيف ينعكس مباشرة على إحصائيات المجالات الثمانية.
-              </span>
             </div>
 
             <div>
@@ -228,17 +228,21 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[12px] font-medium text-[#1d1d1f] mb-1">
-                الجهة المنظمة / المدرسة
+                عدد الساعات للمبادرة *
               </label>
               <input
-                type="text"
-                value={organizer}
-                onChange={(e) => setOrganizer(e.target.value)}
-                placeholder="مدرسة ابن الجوزي للموهوبين"
-                className="w-full px-4 py-2.5 text-[13px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3]"
+                type="number"
+                min={0.5}
+                max={1000}
+                step="0.5"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                placeholder="مثال: 2"
+                className="w-full px-4 py-2.5 text-[13px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3] font-mono tabular-nums"
+                required
               />
             </div>
 
@@ -255,26 +259,38 @@ export const EditProgramModal: React.FC<EditProgramModalProps> = ({
                 placeholder="اتركه فارغاً لعدد مفتوح"
                 className="w-full px-4 py-2.5 text-[13px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3] font-mono tabular-nums"
               />
-              <span className="block text-[10px] text-[#86868b] mt-1">
-                يُقفل التسجيل تلقائياً عند اكتمال العدد.
-              </span>
             </div>
           </div>
 
-          <div>
-            <label className="block text-[12px] font-medium text-[#1d1d1f] mb-1">
-              حالة المبادرة والعرض (التنفيذ والرؤية)
-            </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as any)}
-              className="w-full px-3 py-2.5 text-[12px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3]"
-            >
-              <option value="auto">تلقائي (حسب التسلسل الزمني وتاريخ المبادرة)</option>
-              <option value="ongoing">🟢 جاري تنفيذها الآن (رؤية مباشرة وإبراز)</option>
-              <option value="upcoming">⚙️ قادمة / قيد الإعداد</option>
-              <option value="completed">🔒 منتهية ومقفلة (باهتة وقفل التسجيل)</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[12px] font-medium text-[#1d1d1f] mb-1">
+                الجهة المنظمة / المدرسة
+              </label>
+              <input
+                type="text"
+                value={organizer}
+                onChange={(e) => setOrganizer(e.target.value)}
+                placeholder="مدرسة ابن الجوزي للموهوبين"
+                className="w-full px-4 py-2.5 text-[13px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-medium text-[#1d1d1f] mb-1">
+                حالة المبادرة
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as any)}
+                className="w-full px-3 py-2.5 text-[12px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3]"
+              >
+                <option value="auto">تلقائي حسب التاريخ</option>
+                <option value="ongoing">جاري تنفيذها الآن</option>
+                <option value="upcoming">قادمة</option>
+                <option value="completed">منتهية ومقفلة</option>
+              </select>
+            </div>
           </div>
 
           <div>

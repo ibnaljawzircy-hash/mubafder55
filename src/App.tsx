@@ -175,7 +175,7 @@ export default function App() {
   };
 
   // Add Program (Initiative)
-  const handleAddProgram = (newProgData: Omit<ActivityProgram, 'id'>) => {
+  const handleAddProgram = (newProgData: Omit<ActivityProgram, 'id'>): ActivityProgram => {
     const newProg: ActivityProgram = {
       ...newProgData,
       id: `prog-${Date.now()}`,
@@ -183,6 +183,7 @@ export default function App() {
     setPrograms([newProg, ...programs]);
     saveProgramToFirestore(newProg);
     showToast(`تمت إضافة مبادرة (${newProg.name}) بنجاح`);
+    return newProg;
   };
 
   // Batch Add Programs (from Excel Import)
@@ -216,21 +217,41 @@ export default function App() {
     setPrograms(nextProgs);
     saveProgramToFirestore(updatedProg);
 
-    const tasksToUpdate = tasks.filter(
-      (t) =>
-        t.programId === updatedProg.id &&
-        (t.domain !== updatedProg.domain || t.programName !== updatedProg.name)
-    );
+    const tasksToUpdate = tasks.filter((t) => {
+      if (t.programId !== updatedProg.id) return false;
+      const isAutoTask = t.id === `task-prog-${updatedProg.id}`;
+      const hoursChanged =
+        isAutoTask &&
+        typeof updatedProg.hours === 'number' &&
+        updatedProg.hours > 0 &&
+        t.hours !== updatedProg.hours;
+      return t.domain !== updatedProg.domain || t.programName !== updatedProg.name || hoursChanged;
+    });
     if (tasksToUpdate.length > 0) {
-      const nextTasks = tasks.map((t) =>
-        t.programId === updatedProg.id
-          ? { ...t, domain: updatedProg.domain, programName: updatedProg.name }
-          : t
-      );
+      const nextTasks = tasks.map((t) => {
+        if (t.programId !== updatedProg.id) return t;
+        const isAutoTask = t.id === `task-prog-${updatedProg.id}`;
+        return {
+          ...t,
+          domain: updatedProg.domain,
+          programName: updatedProg.name,
+          ...(isAutoTask && typeof updatedProg.hours === 'number' && updatedProg.hours > 0
+            ? { hours: updatedProg.hours }
+            : {}),
+        };
+      });
       setTasks(nextTasks);
-      tasksToUpdate.forEach((t) =>
-        saveTaskToFirestore({ ...t, domain: updatedProg.domain, programName: updatedProg.name })
-      );
+      tasksToUpdate.forEach((t) => {
+        const isAutoTask = t.id === `task-prog-${updatedProg.id}`;
+        saveTaskToFirestore({
+          ...t,
+          domain: updatedProg.domain,
+          programName: updatedProg.name,
+          ...(isAutoTask && typeof updatedProg.hours === 'number' && updatedProg.hours > 0
+            ? { hours: updatedProg.hours }
+            : {}),
+        });
+      });
     }
 
     const regsToUpdate = registrations.filter(
@@ -336,7 +357,7 @@ export default function App() {
           title: `المشاركة والتطوع في ${prog.name}`,
           description: prog.description,
           stage: prog.stage,
-          hours: 2,
+          hours: prog.hours && prog.hours > 0 ? prog.hours : 2,
           maxVolunteers: prog.maxSeats && prog.maxSeats > 0 ? prog.maxSeats : 25,
           date: prog.gregorianDate.replace(/\//g, '-'),
           time: '08:00 ص - 10:00 ص',
@@ -609,7 +630,9 @@ export default function App() {
     const reg = registrations.find((r) => r.id === registrationId);
     if (!reg) return;
     const task = tasks.find((t) => t.id === reg.taskId);
-    const awardedHours = hours !== undefined ? hours : (task ? task.hours : 2);
+    const prog = programs.find((p) => p.id === (reg.programId || task?.programId));
+    const awardedHours =
+      hours !== undefined ? hours : task ? task.hours : prog?.hours && prog.hours > 0 ? prog.hours : 2;
 
     const nextRegs = registrations.map((r) => {
       if (r.id === registrationId) {
@@ -788,8 +811,8 @@ export default function App() {
         description: prog.description,
         requiredSkills: ['المبادرة', 'التعاون', 'الالتزام'],
         stage: prog.stage,
-        hours: 2,
-        maxVolunteers: 25,
+        hours: prog.hours && prog.hours > 0 ? prog.hours : 2,
+        maxVolunteers: prog.maxSeats && prog.maxSeats > 0 ? prog.maxSeats : 25,
         date: prog.gregorianDate.replace(/\//g, '-'),
         time: '08:00 ص - 10:00 ص',
         location: prog.organizer || 'مدرسة ابن الجوزي للموهوبين',

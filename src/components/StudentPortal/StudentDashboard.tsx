@@ -145,11 +145,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-semibold text-[#1d1d1f]">
-                تسجيل الحضور الفوري برمز المهمة
+                تسجيل الحضور برمز المهمة
               </h3>
-              <p className="text-[12px] text-[#86868b] mt-0.5">
-                أدخل رمز المهمة المعلن من المشرف (مثل #VOL-771) لتأكيد حضورك فورياً
-              </p>
             </div>
           </div>
 
@@ -186,34 +183,26 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       {/* Registered Tasks Section - Apple Style */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <div>
-            <h3 className="text-lg font-semibold text-[#1d1d1f] tracking-tight">
-              سجل مهامي التطوعية
-            </h3>
-            <p className="text-[12px] text-[#86868b] mt-0.5">
-              متابعة الساعات الموثقة وحالة الحضور
-            </p>
-          </div>
+          <h3 className="text-lg font-semibold text-[#1d1d1f] tracking-tight">
+            سجل مهامي التطوعية
+          </h3>
           <button
             onClick={onExploreTasks}
             className="text-[13px] text-[#0071e3] hover:underline cursor-pointer"
           >
-            استعراض برامج الأنشطة ←
+            استعراض المبادرات ←
           </button>
         </div>
 
         {enrichedRegs.length === 0 ? (
-          <div className="text-center py-16 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8">
-            <Calendar className="w-10 h-10 text-[#86868b] mx-auto mb-2 opacity-40" />
-            <h4 className="text-base font-semibold text-[#1d1d1f]">لم تسجل في أي مهمة تطوعية بعد</h4>
-            <p className="text-[13px] text-[#86868b] max-w-sm mx-auto mt-1 mb-4">
-              اختر نشاطاً من الخطة المركزية للأنشطة وسجل الآن لكسب ساعاتك المعتمدة.
-            </p>
+          <div className="text-center py-12 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8 space-y-3">
+            <Calendar className="w-9 h-9 text-[#86868b] mx-auto opacity-40" />
+            <h4 className="text-base font-semibold text-[#1d1d1f]">لم تسجل في أي مبادرة بعد</h4>
             <button
               onClick={onExploreTasks}
               className="px-4 py-2 bg-[#0071e3] text-white text-[13px] font-medium rounded-full cursor-pointer"
             >
-              استعراض البرامج المتاحة
+              استعراض المبادرات
             </button>
           </div>
         ) : (
@@ -268,7 +257,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {reg.attendanceStatus === 'completed' && (
                     <div className="pt-2 flex flex-wrap items-center gap-2 mt-1">
                       <span className="text-[11px] font-medium text-[#86868b]">
-                        تقييمك لتجربة التطوع في هذه المبادرة:
+                        التقييم:
                       </span>
                       <div className="flex items-center gap-1 bg-[#f5f5f7] px-2.5 py-1 rounded-full border border-black/[0.04]">
                         {[1, 2, 3, 4, 5].map((star) => (

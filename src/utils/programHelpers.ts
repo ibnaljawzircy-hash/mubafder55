@@ -187,3 +187,83 @@ export const getProgramSeatStats = (
     isFull,
   };
 };
+
+export const ARABIC_MONTH_NAMES = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+] as const;
+
+export interface ProgramDateDefaults {
+  gregorianDate: string;
+  isoDate: string;
+  month: string;
+  hijriDate: string;
+}
+
+const formatHijriDate = (date: Date): string => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const hy = parts.find((p) => p.type === 'year')?.value;
+    const hm = parts.find((p) => p.type === 'month')?.value;
+    const hd = parts.find((p) => p.type === 'day')?.value;
+    if (hy && hm && hd) {
+      return `${hy}/${hm}/${hd}`;
+    }
+  } catch {
+    // Fallback if Islamic calendar is unavailable in runtime
+  }
+  return '';
+};
+
+/**
+ * Returns local-timezone defaults for a given Date (defaults to today):
+ * gregorianDate ('YYYY/MM/DD'), isoDate ('YYYY-MM-DD'), Arabic month name, and Hijri date.
+ */
+export const getTodayProgramDateDefaults = (date: Date = new Date()): ProgramDateDefaults => {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const month = ARABIC_MONTH_NAMES[date.getMonth()] || 'يناير';
+
+  return {
+    gregorianDate: `${yyyy}/${mm}/${dd}`,
+    isoDate: `${yyyy}-${mm}-${dd}`,
+    month,
+    hijriDate: formatHijriDate(date),
+  };
+};
+
+/**
+ * Derives formatted gregorianDate, Arabic month, and Hijri date from an ISO ('YYYY-MM-DD') or slash ('YYYY/MM/DD') string.
+ */
+export const deriveProgramDateMeta = (dateStr: string): ProgramDateDefaults | null => {
+  if (!dateStr) return null;
+  const western = dateStr.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d).toString()).trim();
+  const match = western.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthNum = Number(match[2]);
+  const day = Number(match[3]);
+  if (monthNum < 1 || monthNum > 12 || day < 1 || day > 31) return null;
+
+  const parsed = new Date(year, monthNum - 1, day);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  return getTodayProgramDateDefaults(parsed);
+};
+

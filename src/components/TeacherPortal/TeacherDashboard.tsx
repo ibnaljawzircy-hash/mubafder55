@@ -207,14 +207,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         {/* Domain breakdown */}
         <div className="lg:col-span-2 bg-[#ffffff] rounded-3xl p-6 sm:p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-semibold text-[#1d1d1f]">
-                توزيع الساعات المعتمدة حسب مجالات النشاط الثمانية
-              </h3>
-              <p className="text-[12px] text-[#86868b]">
-                الخطة المركزية المعتمدة لمدارس الهيئة الملكية بينبع
-              </p>
-            </div>
+            <h3 className="text-base font-semibold text-[#1d1d1f]">
+              مجالات النشاط الثمانية
+            </h3>
             <BarChart3 className="w-4 h-4 text-[#86868b]" />
           </div>
 
@@ -255,25 +250,17 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         <div className="bg-[#ffffff] rounded-3xl p-6 sm:p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="text-base font-semibold text-[#1d1d1f]">
-                  لوحة الشرف والرواد
-                </h3>
-                <p className="text-[12px] text-[#86868b]">
-                  الطلاب الأكثر عطاءً وتوثيقاً للساعات
-                </p>
-              </div>
+              <h3 className="text-base font-semibold text-[#1d1d1f]">
+                لوحة الشرف
+              </h3>
               <Award className="w-4 h-4 text-amber-500" />
             </div>
 
             {students.length === 0 ? (
-              <div className="py-10 px-4 text-center bg-[#f5f5f7]/70 rounded-2xl border border-dashed border-black/[0.08] space-y-2">
-                <Users className="w-8 h-8 text-[#86868b] mx-auto opacity-45" />
+              <div className="py-10 px-4 text-center bg-[#f5f5f7]/70 rounded-2xl border border-dashed border-black/[0.08] space-y-1.5">
+                <Users className="w-7 h-7 text-[#86868b] mx-auto opacity-45" />
                 <p className="text-[13px] font-semibold text-[#1d1d1f]">
                   لا يوجد طلاب مضافون حالياً
-                </p>
-                <p className="text-[11px] text-[#86868b] leading-relaxed">
-                  ستظهر هنا قائمة الطلاب المضافين للمنصة مرتبة تلقائياً حسب الأكثر ساعات تطوعية فور إضافة الطلاب أو استيرادهم من ملف إكسل.
                 </p>
               </div>
             ) : (
@@ -336,21 +323,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       <div className="bg-[#ffffff] rounded-3xl p-6 sm:p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[12px] text-[#86868b]">
-              <AlertCircle className="w-4 h-4 text-amber-600" />
-              <span>متابعة المشاركة الطلابية</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">
-                {nonParticipatingStudents.length} طالب بدون ساعات تطوعية
-              </span>
-            </div>
             <h3 className="text-lg font-semibold text-[#1d1d1f]">
-              الطلاب غير المشاركين — للمتابعة والتحفيز وتخصيص المبادرات
+              الطلاب غير المشاركين ({nonParticipatingStudents.length})
             </h3>
             <p className="text-[12px] text-[#86868b]">
               لم يسجلوا: <span className="font-mono font-semibold text-[#1d1d1f] tabular-nums">{neverRegisteredCount}</span>
               <span className="mx-2" aria-hidden="true">·</span>
-              مسجلون دون اعتماد ساعات: <span className="font-mono font-semibold text-[#1d1d1f] tabular-nums">{incompleteOnlyCount}</span>
+              دون اعتماد ساعات: <span className="font-mono font-semibold text-[#1d1d1f] tabular-nums">{incompleteOnlyCount}</span>
             </p>
           </div>
 
@@ -361,18 +340,18 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               className="px-4 py-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-medium rounded-full transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>فتح قسم غير المشاركين وتحفيزهم</span>
+              <span>متابعة غير المشاركين</span>
             </button>
           </div>
         </div>
 
         {students.length === 0 ? (
           <div className="py-6 px-4 text-center bg-[#f5f5f7]/70 rounded-2xl border border-dashed border-black/[0.08] text-[12px] text-[#86868b]">
-            أضف الطلاب من سجل الطلاب أو استورد ملف إكسل لرصد غير المشاركين تلقائياً ومتابعتهم.
+            لا يوجد طلاب مضافون بعد.
           </div>
         ) : nonParticipatingStudents.length === 0 ? (
-          <div className="py-6 px-4 text-center bg-emerald-50/70 rounded-2xl border border-emerald-200/70 text-[13px] font-medium text-emerald-900">
-            جميع الطلاب المضافين لديهم مشاركات فعلية أو ساعات تطوعية معتمدة.
+          <div className="py-5 px-4 text-center bg-emerald-50/70 rounded-2xl border border-emerald-200/70 text-[13px] font-medium text-emerald-900">
+            جميع الطلاب لديهم مشاركات فعلية.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -413,24 +392,16 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       {/* Supervisor Overview: Initiatives Seat Capacity (Total & Remaining) */}
       <div className="bg-[#ffffff] rounded-3xl p-6 sm:p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.04] pb-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[12px] text-[#86868b]">
-              <Users className="w-4 h-4 text-[#0071e3]" />
-              <span>سعة المقاعد في المبادرات النشطة والقادمة</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{initiativeSeatRows.length} مبادرة</span>
-            </div>
-            <h3 className="text-lg font-semibold text-[#1d1d1f]">
-              متابعة المقاعد المتاحة والمتبقية للمبادرات
-            </h3>
-          </div>
+          <h3 className="text-lg font-semibold text-[#1d1d1f]">
+            مقاعد المبادرات ({initiativeSeatRows.length})
+          </h3>
 
           <button
             type="button"
             onClick={() => onNavigate('programs')}
             className="px-4 py-2 text-[12px] font-medium text-[#1d1d1f] bg-[#f5f5f7] hover:bg-[#e8e8ed] rounded-full transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
           >
-            إدارة وتعديل المقاعد ←
+            تعديل المقاعد ←
           </button>
         </div>
 

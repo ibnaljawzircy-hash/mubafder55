@@ -255,16 +255,10 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
       {/* Top Banner & Statistics - Apple Style */}
       <div className="bg-[#ffffff] rounded-3xl p-6 sm:p-8 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-[11px] sm:text-[12px] font-semibold text-[#86868b] uppercase tracking-wide">
-              لوحة تحكم المشرف التربوي · مدرسة ابن الجوزي
-            </span>
+          <div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-[#1d1d1f] tracking-tight">
-              طلبات الانضمام وتوثيق الساعات لكل مبادرة.
+              طلبات الانضمام وتوثيق الساعات
             </h1>
-            <p className="text-[13px] text-[#86868b] leading-relaxed max-w-2xl">
-              تصلك هنا طلبات الطلاب للانضمام لكل مبادرة. يمكنك الموافقة الفورية على الطلب، واعتماد وتوثيق الساعات المكتسبة بعد انتهاء المبادرة والتأكد من مشاركة الطالب.
-            </p>
           </div>
 
           <div className="shrink-0 flex items-center gap-2">
@@ -402,9 +396,9 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
       {programsWithRegs.length === 0 ? (
         <div className="text-center py-20 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8 space-y-3">
           <HeartHandshake className="w-12 h-12 text-[#86868b] mx-auto opacity-30" />
-          <h3 className="text-lg font-semibold text-[#1d1d1f]">لا توجد طلبات انضمام مطابقة للبحث</h3>
-          <p className="text-[13px] text-[#86868b] max-w-md mx-auto">
-            عند قيام الطلاب بالنقر على «انضمام للمبادرة» وإدخال رقم الجوال وآخر 5 أرقام، ستصلك طلباتهم هنا فورياً للموافقة واعتماد الساعات.
+          <h3 className="text-lg font-semibold text-[#1d1d1f]">لا توجد طلبات انضمام مطابقة</h3>
+          <p className="text-[13px] text-[#86868b]">
+            ستظهر طلبات الطلاب هنا فور تسجيلهم في المبادرات.
           </p>
           <button
             onClick={() => {
@@ -424,7 +418,8 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
             const progApproved = regs.filter((r) => r.isApproved).length;
             const progCompleted = regs.filter((r) => r.isCompleted).length;
             const targetTask = tasks.find((t) => t.programId === prog.id);
-            const defaultHours = targetTask?.hours || 2;
+            const defaultHours =
+              targetTask?.hours || (prog.hours && prog.hours > 0 ? prog.hours : 2);
 
             const progDomainMeta = resolveActivityDomainMeta(prog.domain, prog.domainName);
             const seatStats = getProgramSeatStats(prog, tasks, registrations);

@@ -29,7 +29,12 @@ import {
   VolunteerTask,
 } from '../../types';
 import { exportNonParticipatingStudentsExcel } from '../../utils/excel';
-import { resolveActivityDomainMeta, resolveProgramDomainId } from '../../utils/programHelpers';
+import {
+  deriveProgramDateMeta,
+  getTodayProgramDateDefaults,
+  resolveActivityDomainMeta,
+  resolveProgramDomainId,
+} from '../../utils/programHelpers';
 
 interface NonParticipatingStudentsProps {
   students: Student[];
@@ -153,12 +158,14 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Create targeted initiative modal state
+  const initialTargetDate = getTodayProgramDateDefaults();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [targetName, setTargetName] = useState('');
   const [targetDomain, setTargetDomain] = useState<ActivityDomain>('citizenship_life');
   const [targetStage, setTargetStage] = useState<GradeStage>('all');
-  const [targetDate, setTargetDate] = useState(new Date().toISOString().split('T')[0].replace(/-/g, '/'));
-  const [targetMonth, setTargetMonth] = useState('نوفمبر');
+  const [targetDate, setTargetDate] = useState(initialTargetDate.isoDate);
+  const [targetMonth, setTargetMonth] = useState(initialTargetDate.month);
+  const [targetHijriDate, setTargetHijriDate] = useState(initialTargetDate.hijriDate);
   const [targetDescription, setTargetDescription] = useState('');
   const [targetTaskTitle, setTargetTaskTitle] = useState('');
   const [targetHours, setTargetHours] = useState<number>(2);
@@ -380,12 +387,16 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
         ? stageFilter
         : 'all';
 
+    const todayDefaults = getTodayProgramDateDefaults();
     setTargetStage(inferredStage);
     setModalStudentIds(ids.length > 0 ? ids : []);
     setEnrollSelectedInNew(ids.length > 0);
     setTargetName('');
     setTargetTaskTitle('');
     setTargetDescription('');
+    setTargetDate(todayDefaults.isoDate);
+    setTargetMonth(todayDefaults.month);
+    setTargetHijriDate(todayDefaults.hijriDate);
     setTargetHours(2);
     setTargetStatus('ongoing');
     setShowCreateModal(true);
@@ -411,21 +422,25 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
         ? 'المرحلة الابتدائية'
         : 'المرحلة المتوسطة';
 
+    const todayFallback = getTodayProgramDateDefaults();
+    const derivedDate = deriveProgramDateMeta(targetDate);
+
     const programPayload: Omit<ActivityProgram, 'id'> = {
       name: targetName.trim(),
       domain: domainMeta.id,
       domainName: domainMeta.name,
       stage: targetStage,
       stageLabel,
-      month: targetMonth.trim() || 'نوفمبر',
-      gregorianDate: targetDate.trim() || '2026/11/15',
-      hijriDate: '',
+      month: targetMonth.trim() || derivedDate?.month || todayFallback.month,
+      gregorianDate: derivedDate?.gregorianDate || todayFallback.gregorianDate,
+      hijriDate: targetHijriDate || derivedDate?.hijriDate || todayFallback.hijriDate,
       organizer: 'مدرسة ابن الجوزي للموهوبين',
       description:
         targetDescription.trim() ||
         'مبادرة تطوعية مخصصة لدمج وتحفيز الطلاب غير المشاركين ضمن مجالات النشاط المعتمدة.',
       status: targetStatus,
       maxSeats: Number(targetMaxVolunteers) > 0 ? Number(targetMaxVolunteers) : 20,
+      hours: Number(targetHours) > 0 ? Number(targetHours) : 2,
     };
 
     const taskPayload: Omit<
@@ -492,11 +507,8 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-semibold text-[#1d1d1f] tracking-tight">
-              قسم متابعة الطلاب غير المشاركين
+              الطلاب غير المشاركين
             </h1>
-            <p className="text-[13px] sm:text-[14px] text-[#86868b] max-w-2xl leading-relaxed">
-              رصد الطلاب الذين لم توثق لهم ساعات تطوعية بعد، والتواصل لتحفيزهم، ووضع مبادرات مخصصة تناسب مراحلهم الدراسية.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -591,18 +603,15 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
         <div className="bg-[#ffffff] rounded-3xl p-10 text-center border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-3">
           <Users className="w-10 h-10 text-[#86868b] mx-auto opacity-45" />
           <h3 className="text-lg font-semibold text-[#1d1d1f]">
-            لا يوجد طلاب مسجلون في السجل العام بعد
+            لا يوجد طلاب مسجلون بعد
           </h3>
-          <p className="text-[13px] text-[#86868b] max-w-md mx-auto leading-relaxed">
-            أضف الطلاب يدوياً أو استورد قائمة المدرسة من ملف إكسل ليتم رصد الطلاب غير المشاركين ومتابعتهم تلقائياً.
-          </p>
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => onNavigate('students')}
               className="px-5 py-2.5 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-medium rounded-full transition-colors cursor-pointer"
             >
-              الانتقال إلى سجل الطلاب واستيراد إكسل
+              الانتقال إلى سجل الطلاب
             </button>
           </div>
         </div>
@@ -1265,10 +1274,19 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
                   التاريخ
                 </label>
                 <input
-                  type="text"
+                  type="date"
                   value={targetDate}
-                  onChange={(e) => setTargetDate(e.target.value)}
-                  className="w-full px-3 py-2 text-[12px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3] font-mono"
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setTargetDate(nextVal);
+                    const derived = deriveProgramDateMeta(nextVal);
+                    if (derived) {
+                      setTargetMonth(derived.month);
+                      setTargetHijriDate(derived.hijriDate);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-[12px] bg-[#f5f5f7] border border-black/[0.08] rounded-2xl focus:outline-none focus:border-[#0071e3] focus:bg-white font-mono tabular-nums"
+                  required
                 />
               </div>
               <div>

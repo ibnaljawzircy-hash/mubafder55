@@ -110,15 +110,12 @@ export const StudentRoster: React.FC<StudentRosterProps> = ({
       <div className="bg-[#ffffff] rounded-3xl p-7 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1">
-            <span className="text-[12px] font-semibold text-[#86868b] uppercase tracking-wide">
+            <span className="text-[12px] font-semibold text-[#86868b]">
               {students.length} طالب مسجل ({primaryCount} ابتدائي · {intermediateCount} متوسط)
             </span>
             <h2 className="text-2xl font-semibold text-[#1d1d1f] tracking-tight">
-              سجل الطلاب واستيراد إكسل
+              سجل الطلاب
             </h2>
-            <p className="text-[13px] text-[#86868b]">
-              الدخول للطلاب متاح عبر رقم الجوال وآخر 5 أرقام من رقم الجوال
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -217,7 +214,7 @@ export const StudentRoster: React.FC<StudentRosterProps> = ({
             </div>
 
             <p className="text-[13px] text-[#86868b]">
-              تم العثور على <strong>{importPreview.students.length}</strong> طالب. سيتمكن هؤلاء الطلاب من الدخول فورياً برقم الجوال وآخر 5 أرقام.
+              تم العثور على <strong>{importPreview.students.length}</strong> طالب.
             </p>
 
             <div className="flex-1 overflow-y-auto border border-black/[0.06] rounded-2xl">
