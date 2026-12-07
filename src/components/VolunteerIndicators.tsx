@@ -94,7 +94,7 @@ export const VolunteerIndicators: React.FC<VolunteerIndicatorsProps> = ({
         </HeadingTag>
 
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+          <div className="w-full lg:w-auto">{actions}</div>
         )}
       </div>
 

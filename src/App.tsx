@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { ForcePasswordChangeModal } from './components/Auth/ForcePasswordChangeModal';
 import { LoginForm } from './components/Auth/LoginForm';
 import { StudentLoginModal } from './components/Auth/StudentLoginModal';
 import { SupervisorLoginModal } from './components/Auth/SupervisorLoginModal';
@@ -7,21 +8,31 @@ import { Navbar } from './components/Navbar';
 import { ProgramsExplorer } from './components/Programs/ProgramsExplorer';
 import { StudentCertificate } from './components/StudentPortal/StudentCertificate';
 import { StudentDashboard } from './components/StudentPortal/StudentDashboard';
+import { ApprovalsBoard } from './components/TeacherPortal/ApprovalsBoard';
 import { AttendanceManager } from './components/TeacherPortal/AttendanceManager';
 import { NonParticipatingStudents } from './components/TeacherPortal/NonParticipatingStudents';
 import { StudentRoster } from './components/TeacherPortal/StudentRoster';
 import { TeacherDashboard } from './components/TeacherPortal/TeacherDashboard';
-import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from './types';
+import {
+  ActivityProgram,
+  Student,
+  StudentReport,
+  VolunteerRegistration,
+  VolunteerTask,
+} from './types';
 import { exportVolunteerReportExcel } from './utils/excel';
 import { getProgramSeatStats } from './utils/programHelpers';
+import { requiresFirstLoginPasswordChange } from './utils/studentAuth';
 import {
   calculateBadgeLevel,
   getStoredPrograms,
   getStoredRegistrations,
+  getStoredReports,
   getStoredStudents,
   getStoredTasks,
   saveStoredPrograms,
   saveStoredRegistrations,
+  saveStoredReports,
   saveStoredStudents,
   saveStoredTasks,
 } from './utils/storage';
@@ -31,6 +42,7 @@ import {
   subscribeToStudents,
   subscribeToTasks,
   subscribeToRegistrations,
+  subscribeToReports,
   saveProgramToFirestore,
   saveMultipleProgramsToFirestore,
   deleteProgramFromFirestore,
@@ -41,6 +53,7 @@ import {
   deleteTaskFromFirestore,
   saveRegistrationToFirestore,
   deleteRegistrationFromFirestore,
+  saveReportToFirestore,
 } from './services/firebaseService';
 
 export default function App() {
@@ -48,6 +61,7 @@ export default function App() {
   const [students, setStudents] = useState<Student[]>(getStoredStudents);
   const [tasks, setTasks] = useState<VolunteerTask[]>(getStoredTasks);
   const [registrations, setRegistrations] = useState<VolunteerRegistration[]>(getStoredRegistrations);
+  const [reports, setReports] = useState<StudentReport[]>(getStoredReports);
 
   const [currentRole, setCurrentRole] = useState<'student' | 'teacher'>('student');
   const [isSupervisorUnlocked, setIsSupervisorUnlocked] = useState(false);
@@ -55,6 +69,10 @@ export default function App() {
   const [isStudentLoginModalOpen, setIsStudentLoginModalOpen] = useState(false);
 
   const [currentStudent, setCurrentStudent] = useState<Student | null>(null);
+  const [pendingPasswordChange, setPendingPasswordChange] = useState<{
+    student: Student;
+    pendingTaskId?: string;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<string>('programs');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -79,11 +97,16 @@ export default function App() {
       setRegistrations(liveRegs);
     });
 
+    const unsubReports = subscribeToReports((liveReports) => {
+      setReports(liveReports);
+    });
+
     return () => {
       unsubPrograms();
       unsubStudents();
       unsubTasks();
       unsubRegs();
+      unsubReports();
     };
   }, []);
 
@@ -103,6 +126,10 @@ export default function App() {
   useEffect(() => {
     saveStoredRegistrations(registrations);
   }, [registrations]);
+
+  useEffect(() => {
+    saveStoredReports(reports);
+  }, [reports]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -130,13 +157,51 @@ export default function App() {
     });
   };
 
-  // Student Login
-  const handleStudentLogin = (student: Student) => {
+  // Student Login (enforces mandatory first-login password change before opening dashboard)
+  const handleStudentLogin = (student: Student, enteredPassword = '') => {
+    if (requiresFirstLoginPasswordChange(student, enteredPassword)) {
+      setPendingPasswordChange({ student });
+      return;
+    }
+
     setCurrentStudent(student);
     setCurrentRole('student');
     setIsSupervisorUnlocked(false); // Lock supervisor mode when student logs in
-    setActiveTab('programs');
+    setActiveTab('my-tasks');
     showToast(`مرحباً ${student.name.split(' ')[0]}`);
+  };
+
+  // Complete mandatory first-login password setup -> update DB & redirect straight to dashboard
+  const handleCompleteFirstLoginPassword = async (passwordHash: string) => {
+    if (!pendingPasswordChange) return;
+
+    const { student: baseStudent, pendingTaskId } = pendingPasswordChange;
+    const updatedStudent: Student = {
+      ...baseStudent,
+      passwordHash,
+      isFirstLogin: false,
+    };
+    delete updatedStudent.password;
+
+    setStudents((prev) =>
+      prev.some((s) => s.id === updatedStudent.id)
+        ? prev.map((s) => (s.id === updatedStudent.id ? updatedStudent : s))
+        : [...prev, updatedStudent]
+    );
+
+    await saveStudentToFirestore(updatedStudent);
+
+    setPendingPasswordChange(null);
+    setCurrentStudent(updatedStudent);
+    setCurrentRole('student');
+    setIsSupervisorUnlocked(false);
+
+    if (pendingTaskId) {
+      completeTaskRegistration(updatedStudent, pendingTaskId);
+    }
+
+    setActiveTab('my-tasks');
+    showToast('تم تعيين كلمة السر الجديدة بنجاح، مرحباً بك في لوحة التحكم');
   };
 
   // Request supervisor access (with PIN modal: 320320*)
@@ -316,10 +381,11 @@ export default function App() {
     showToast(`تم الحذف النهائي لمهمة (${task?.title || ''})`);
   };
 
-  // Confirm registration via modal (Mobile + last 5 digits of ID)
-  const handleConfirmRegistration = (student: Student, taskId: string) => {
+  // Internal helper to persist a student's task registration after authentication passes
+  const completeTaskRegistration = (student: Student, taskId: string) => {
     setCurrentStudent(student);
     setCurrentRole('student');
+    setIsSupervisorUnlocked(false);
 
     if (!students.some((s) => s.id === student.id)) {
       setStudents((prev) => [...prev, student]);
@@ -414,6 +480,24 @@ export default function App() {
     } catch (e) {}
 
     showToast(`تم إرسال طلب انضمامك للمبادرة (${task.title}) بنجاح للمشرف`);
+  };
+
+  // Confirm registration via modal (Mobile + password; enforces first-login password setup if needed)
+  const handleConfirmRegistration = (
+    student: Student,
+    taskId: string,
+    enteredPassword?: string
+  ) => {
+    if (
+      !currentStudent &&
+      enteredPassword !== undefined &&
+      requiresFirstLoginPasswordChange(student, enteredPassword)
+    ) {
+      setPendingPasswordChange({ student, pendingTaskId: taskId });
+      return;
+    }
+
+    completeTaskRegistration(student, taskId);
   };
 
   // Check-in by quick code
@@ -769,10 +853,15 @@ export default function App() {
     showToast(`شكراً لك! تم حفظ تقييمك (${rating} نجوم) لهذه المبادرة.`);
   };
 
-  // Add imported or manual students
+  // Add imported or manual students (default isFirstLogin: true for new accounts)
   const handleAddStudents = (newStudents: Student[]) => {
     const existingIds = new Set(students.map((s) => s.id));
-    const toAdd = newStudents.filter((s) => !existingIds.has(s.id));
+    const toAdd = newStudents
+      .filter((s) => !existingIds.has(s.id))
+      .map((s) => ({
+        ...s,
+        isFirstLogin: s.isFirstLogin ?? true,
+      }));
     const merged = [...students, ...toAdd];
     setStudents(merged);
     saveMultipleStudentsToFirestore(toAdd);
@@ -938,6 +1027,49 @@ export default function App() {
     );
   };
 
+  // Save or update student concise report + compressed landscape photo
+  const handleSaveReport = (report: StudentReport) => {
+    setReports((prev) => {
+      const exists = prev.some((r) => r.id === report.id);
+      return exists ? prev.map((r) => (r.id === report.id ? report : r)) : [report, ...prev];
+    });
+    saveReportToFirestore(report);
+    showToast('تم حفظ التقرير والصورة بنجاح');
+  };
+
+  // Toggle visitor visibility for a student's report photo
+  const handleToggleReportVisibility = (reportId: string, showPhotoToVisitors: boolean) => {
+    const existing = reports.find((r) => r.id === reportId);
+    if (!existing) return;
+    const updated: StudentReport = {
+      ...existing,
+      showPhotoToVisitors,
+      updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    };
+    setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
+    saveReportToFirestore(updated);
+    showToast(
+      showPhotoToVisitors
+        ? 'تم إظهار الصورة للزائرين'
+        : 'تم إخفاء الصورة عن الزائرين (تبقى ظاهرة للإدارة)'
+    );
+  };
+
+  // Administration action: delete student's photo while keeping their report text
+  const handleDeleteReportPhoto = (reportId: string) => {
+    const existing = reports.find((r) => r.id === reportId);
+    if (!existing) return;
+    const updated: StudentReport = {
+      ...existing,
+      photoDataUrl: '',
+      showPhotoToVisitors: false,
+      updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    };
+    setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
+    saveReportToFirestore(updated);
+    showToast('تم حذف الصورة بنجاح مع الإبقاء على التقرير');
+  };
+
   // Export full Excel report
   const handleExportExcel = () => {
     exportVolunteerReportExcel(tasks, registrations, students, programs);
@@ -986,7 +1118,7 @@ export default function App() {
       />
 
       {/* Main Content Area: Responsive container */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-3 sm:py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7">
         {/* FIRST PAGE: Initiatives Explorer */}
         {activeTab === 'programs' && (
           <ProgramsExplorer
@@ -994,6 +1126,7 @@ export default function App() {
             tasks={tasks}
             registrations={registrations}
             students={students}
+            reports={reports}
             currentStudent={currentStudent}
             isSupervisor={isSupervisorUnlocked && currentRole === 'teacher' && !currentStudent}
             onAddProgram={handleAddProgram}
@@ -1007,6 +1140,8 @@ export default function App() {
             onApproveRegistration={handleApproveRegistration}
             onRejectRegistration={handleRejectRegistration}
             onCertifyHours={handleCertifyHours}
+            onSaveReport={handleSaveReport}
+            onDeleteReportPhoto={handleDeleteReportPhoto}
             onOpenCertificate={() => setActiveTab('certificate')}
             onOpenMyTasks={() => setActiveTab('my-tasks')}
             onRequestSupervisorAccess={handleRequestSupervisorAccess}
@@ -1022,10 +1157,13 @@ export default function App() {
             students={students}
             tasks={tasks}
             registrations={registrations}
+            reports={reports}
             onCheckInByCode={handleCheckInByCode}
             onViewCertificate={() => setActiveTab('certificate')}
             onExploreTasks={() => setActiveTab('programs')}
             onRateRegistration={handleRateRegistration}
+            onSaveReport={handleSaveReport}
+            onToggleReportVisibility={handleToggleReportVisibility}
           />
         )}
 
@@ -1051,12 +1189,24 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'approvals' && (
+          <ApprovalsBoard
+            programs={programs}
+            tasks={tasks}
+            students={students}
+            registrations={registrations}
+            onApproveRegistration={handleApproveRegistration}
+            onRejectRegistration={handleRejectRegistration}
+          />
+        )}
+
         {activeTab === 'attendance' && (
           <AttendanceManager
             programs={programs}
             tasks={tasks}
             students={students}
             registrations={registrations}
+            reports={reports}
             onApproveRegistration={handleApproveRegistration}
             onCertifyHours={handleCertifyHours}
             onRejectRegistration={handleRejectRegistration}
@@ -1065,6 +1215,8 @@ export default function App() {
             onAddStudentToTask={handleAddStudentToTask}
             onUncertifyHours={handleUncertifyHours}
             onDeleteRegistration={handleDeleteRegistration}
+            onSaveReport={handleSaveReport}
+            onDeleteReportPhoto={handleDeleteReportPhoto}
           />
         )}
 
@@ -1097,12 +1249,20 @@ export default function App() {
         onSuccess={handleSupervisorSuccess}
       />
 
-      {/* Student Login Modal (Mobile + last 5 digits of ID) */}
+      {/* Student Login Modal (Mobile + Password) */}
       <StudentLoginModal
         isOpen={isStudentLoginModalOpen}
         onClose={() => setIsStudentLoginModalOpen(false)}
         students={students}
         onLoginSuccess={handleStudentLogin}
+      />
+
+      {/* Mandatory First-Login Password Setup Modal */}
+      <ForcePasswordChangeModal
+        isOpen={!!pendingPasswordChange}
+        student={pendingPasswordChange?.student || null}
+        onSaveNewPassword={handleCompleteFirstLoginPassword}
+        onCancelLogin={() => setPendingPasswordChange(null)}
       />
 
       {/* Footer */}

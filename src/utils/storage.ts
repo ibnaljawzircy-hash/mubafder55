@@ -1,4 +1,4 @@
-import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from '../types';
+import { ActivityProgram, Student, StudentReport, VolunteerRegistration, VolunteerTask } from '../types';
 import {
   INITIAL_REGISTRATIONS,
   INITIAL_STUDENTS,
@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   STUDENTS: 'mobader_students_v1',
   TASKS: 'mobader_tasks_v1',
   REGISTRATIONS: 'mobader_registrations_v1',
+  REPORTS: 'mobader_reports_v1',
   CURRENT_USER: 'mobader_current_user_v1',
   DEMO_STATS_CLEANED: 'mobader_demo_stats_clean_v1',
   DEMO_STUDENTS_CLEANED: 'mobader_demo_students_clean_v1',
@@ -139,6 +140,24 @@ export function saveStoredRegistrations(registrations: VolunteerRegistration[]) 
     localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(registrations));
   } catch (e) {
     console.error('Error saving registrations to localStorage', e);
+  }
+}
+
+export function getStoredReports(): StudentReport[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.REPORTS);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Error loading reports from localStorage', e);
+  }
+  return [];
+}
+
+export function saveStoredReports(reports: StudentReport[]) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.REPORTS, JSON.stringify(reports));
+  } catch (e) {
+    console.warn('Skipping localStorage cache for reports (quota exceeded).');
   }
 }
 

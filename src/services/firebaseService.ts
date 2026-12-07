@@ -11,7 +11,7 @@ import {
   query,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { ActivityProgram, Student, VolunteerTask, VolunteerRegistration } from '../types';
+import { ActivityProgram, Student, StudentReport, VolunteerTask, VolunteerRegistration } from '../types';
 import { LEGACY_DEMO_REGISTRATION_IDS, LEGACY_DEMO_STUDENT_IDS } from '../data/initialStudents';
 import { INITIAL_VOLUNTEER_TASKS, YANBU_PROGRAMS } from '../data/yanbuPlanData';
 import { calculateBadgeLevel } from '../utils/storage';
@@ -73,6 +73,7 @@ const STUDENTS_COLLECTION = 'students';
 const PROGRAMS_COLLECTION = 'programs';
 const TASKS_COLLECTION = 'tasks';
 const REGISTRATIONS_COLLECTION = 'registrations';
+const REPORTS_COLLECTION = 'reports';
 const FIRESTORE_DEMO_RESET_KEY = 'mobader_firestore_demo_reset_v1';
 
 // Seed initial data if Firestore collections are empty, and remove legacy demo statistics
@@ -310,5 +311,37 @@ export async function deleteRegistrationFromFirestore(regId: string) {
     await deleteDoc(doc(db, REGISTRATIONS_COLLECTION, regId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${REGISTRATIONS_COLLECTION}/${regId}`);
+  }
+}
+
+// Student Reports real-time subscription & mutations
+export function subscribeToReports(onUpdate: (reports: StudentReport[]) => void) {
+  const q = query(collection(db, REPORTS_COLLECTION));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: StudentReport[] = [];
+      snapshot.forEach((d) => items.push(d.data() as StudentReport));
+      onUpdate(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, REPORTS_COLLECTION);
+    }
+  );
+}
+
+export async function saveReportToFirestore(report: StudentReport) {
+  try {
+    await setDoc(doc(db, REPORTS_COLLECTION, report.id), stripUndefined({ ...report }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${REPORTS_COLLECTION}/${report.id}`);
+  }
+}
+
+export async function deleteReportFromFirestore(reportId: string) {
+  try {
+    await deleteDoc(doc(db, REPORTS_COLLECTION, reportId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${REPORTS_COLLECTION}/${reportId}`);
   }
 }

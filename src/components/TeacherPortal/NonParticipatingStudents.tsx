@@ -732,14 +732,14 @@ export const NonParticipatingStudents: React.FC<NonParticipatingStudentsProps> =
                   ))}
                 </div>
 
-                <div className="relative flex-1 min-w-[210px]">
-                  <Search className="w-4 h-4 text-[#86868b] absolute right-3.5 top-1/2 -translate-y-1/2" />
+                <div className="relative flex-1 min-w-[220px]">
+                  <Search className="w-4 h-4 text-[#86868b] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="ابحث بالاسم أو الجوال أو الصف..."
-                    className="w-full pr-9 pl-4 py-2 text-[12px] bg-[#f5f5f7] border border-black/[0.06] rounded-full focus:outline-none focus:border-[#0071e3] focus:bg-white transition-colors"
+                    className="w-full h-10 pr-10 pl-4 text-[13px] bg-[#f8f9fb] border border-black/[0.08] rounded-xl focus:outline-none focus:border-[#0071e3] focus:bg-white transition-colors"
                   />
                 </div>
               </div>

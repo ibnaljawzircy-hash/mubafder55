@@ -10,8 +10,11 @@ import {
   ChevronUp,
   Clock,
   Edit3,
+  Eye,
+  EyeOff,
   GraduationCap,
   HeartHandshake,
+  Image as ImageIcon,
   MapPin,
   Lock,
   Plus,
@@ -24,7 +27,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from '../../types';
+import {
+  ActivityProgram,
+  Student,
+  StudentReport,
+  VolunteerRegistration,
+  VolunteerTask,
+} from '../../types';
 import {
   getProgramSeatStats,
   getProgramStatus,
@@ -39,6 +48,7 @@ import { EditTaskModal } from './EditTaskModal';
 import { WhatsAppShareModal } from './WhatsAppShareModal';
 import { ImportProgramsModal } from './ImportProgramsModal';
 import { TaskRegistrationModal } from '../StudentPortal/TaskRegistrationModal';
+import { StudentReportModal } from '../StudentPortal/StudentReportModal';
 import { VolunteerIndicators } from '../VolunteerIndicators';
 
 interface ProgramsExplorerProps {
@@ -46,6 +56,7 @@ interface ProgramsExplorerProps {
   tasks: VolunteerTask[];
   registrations: VolunteerRegistration[];
   students: Student[];
+  reports?: StudentReport[];
   currentStudent: Student | null;
   isSupervisor?: boolean;
   onAddProgram: (program: Omit<ActivityProgram, 'id'>) => ActivityProgram | void;
@@ -55,10 +66,12 @@ interface ProgramsExplorerProps {
   onAddTask: (task: Omit<VolunteerTask, 'id' | 'checkInCode'>) => void;
   onUpdateTask?: (task: VolunteerTask) => void;
   onDeleteTask?: (taskId: string) => void;
-  onConfirmRegistration: (student: Student, taskId: string) => void;
+  onConfirmRegistration: (student: Student, taskId: string, enteredPassword?: string) => void;
   onApproveRegistration?: (registrationId: string) => void;
   onRejectRegistration?: (registrationId: string) => void;
   onCertifyHours?: (registrationId: string, hours?: number) => void;
+  onSaveReport?: (report: StudentReport) => void;
+  onDeleteReportPhoto?: (reportId: string) => void;
   onOpenCertificate?: () => void;
   onOpenMyTasks?: () => void;
   onRequestSupervisorAccess: () => void;
@@ -70,6 +83,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
   tasks,
   registrations,
   students,
+  reports = [],
   currentStudent,
   isSupervisor = false,
   onAddProgram,
@@ -83,6 +97,8 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
   onApproveRegistration,
   onRejectRegistration,
   onCertifyHours,
+  onSaveReport,
+  onDeleteReportPhoto,
   onOpenCertificate,
   onOpenMyTasks,
   onRequestSupervisorAccess,
@@ -103,6 +119,9 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
   // Modals state
   const [isAddProgramOpen, setIsAddProgramOpen] = useState(false);
   const [isImportExcelOpen, setIsImportExcelOpen] = useState(false);
+  const [previewReport, setPreviewReport] = useState<StudentReport | null>(null);
+  const [editingReport, setEditingReport] = useState<StudentReport | null>(null);
+  const [deletingPhotoReport, setDeletingPhotoReport] = useState<StudentReport | null>(null);
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [programToEdit, setProgramToEdit] = useState<ActivityProgram | null>(null);
   const [taskToEdit, setTaskToEdit] = useState<VolunteerTask | null>(null);
@@ -110,6 +129,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
   const [taskForRegistration, setTaskForRegistration] = useState<VolunteerTask | null>(null);
   const [programToDelete, setProgramToDelete] = useState<ActivityProgram | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<VolunteerTask | null>(null);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
   // Status filter state: 'all' | 'ongoing' | 'upcoming' | 'completed'
   const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'upcoming' | 'completed'>('all');
 
@@ -307,6 +327,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
 
   const handleSelectProgram = (id: string | null) => {
     setSelectedProgramId(id);
+    setIsDescExpanded(false);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       if (id) {
@@ -587,11 +608,6 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   moved: false,
                   pointerId: e.pointerId,
                 };
-                try {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                } catch {
-                  // Ignore capture errors on synthetic events
-                }
               }}
               onPointerMove={(e) => {
                 const drag = pointerDragRef.current;
@@ -601,6 +617,11 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                 if (!drag.moved && Math.abs(dy) >= 8) {
                   drag.moved = true;
                   setIsWheelDragging(true);
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore capture errors on synthetic events
+                  }
                 }
                 if (drag.moved) {
                   setDragOffsetY(Math.max(-84, Math.min(84, dy * 0.6)));
@@ -925,10 +946,18 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                             <span className="truncate">{prog.organizer}</span>
                           </div>
 
-                          <span className="text-[11px] sm:text-[12px] font-medium text-[#0071e3] group-hover:underline flex items-center gap-0.5 whitespace-nowrap shrink-0">
+                          <button
+                            type="button"
+                            tabIndex={isCenter ? 0 : -1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectProgram(prog.id);
+                            }}
+                            className="px-2.5 py-1 -ml-1 rounded-full text-[11.5px] sm:text-[12px] font-semibold text-[#0071e3] hover:bg-[#0071e3]/10 transition-colors flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
                             <span>التفاصيل</span>
                             <ChevronLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
-                          </span>
+                          </button>
                         </div>
 
                         {/* Actions row (اشتراك · تم قبول · واتس اب) */}
@@ -1078,18 +1107,19 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
         </div>
       ) : (
         /* ================= SECOND VIEW: INITIATIVE TASKS & REGISTRATION ================= */
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Back button */}
           <div>
             <button
+              type="button"
               onClick={() => handleSelectProgram(null)}
-              className="inline-flex items-center gap-1 text-[13px] text-[#0071e3] hover:underline cursor-pointer py-1"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/[0.06] text-[13px] font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] transition-colors cursor-pointer"
             >
-              <span>← العودة لجميع المبادرات</span>
+              <span>← العودة للمبادرات</span>
             </button>
           </div>
 
-          {/* Initiative Card */}
+          {/* Clean, Concise Initiative Card (Single Lock Badge, Zero Redundancy) */}
           {(() => {
             const selectedProgStatus = getProgramStatus(selectedProgram);
             const isSelectedProgCompleted = selectedProgStatus === 'completed';
@@ -1098,199 +1128,188 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
             const selectedDomainMeta = resolveActivityDomainMeta(selectedProgram.domain, selectedProgram.domainName);
             const selectedSeatStats = getProgramSeatStats(selectedProgram, tasks, registrations);
             const isSelectedLockedBySeats = selectedSeatStats.isFull;
+            const isLongDesc = (selectedProgram.description || '').trim().length > 135;
+            const selectedHours =
+              tasksForSelectedProgram.reduce((sum, t) => sum + (t.hours || 0), 0) ||
+              (selectedProgram.hours && selectedProgram.hours > 0 ? selectedProgram.hours : 2);
 
             return (
-              <>
-                <div className={`rounded-3xl p-6 sm:p-8 border shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4 transition-all ${
+              <div
+                className={`rounded-3xl p-5 sm:p-7 border shadow-[0_2px_10px_rgba(0,0,0,0.02)] space-y-4 transition-all ${
                   isSelectedProgCompleted || isSelectedLockedBySeats
-                    ? 'bg-[#fafafa] border-dashed border-stone-300'
+                    ? 'bg-[#ffffff] border-black/[0.07]'
                     : isSelectedProgOngoing
                     ? 'bg-[#ffffff] bg-gradient-to-br from-[#ffffff] via-[#f7fef9] to-[#ecfdf5] border-2 border-emerald-400 shadow-[0_8px_24px_rgba(16,185,129,0.08)]'
-                    : 'bg-[#ffffff] border-black/[0.04]'
-                }`}>
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isSelectedProgOngoing && !isSelectedLockedBySeats && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                            جاري تنفيذها الآن
-                          </span>
-                        )}
-                        {isSelectedProgUpcoming && !isSelectedLockedBySeats && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200/80">
-                            <Sliders className="w-3.5 h-3.5 text-amber-600" />
-                            قادمة · قيد الإعداد
-                          </span>
-                        )}
-                        {isSelectedLockedBySeats && !isSelectedProgCompleted && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                            <Lock className="w-3.5 h-3.5 text-rose-600" />
-                            مقفلة · اكتمل العدد
-                          </span>
-                        )}
-                        {isSelectedProgCompleted && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-stone-100 text-stone-600 border border-stone-200/80">
-                            <Lock className="w-3.5 h-3.5 text-stone-500" />
-                            منتهية ومقفلة
-                          </span>
-                        )}
-                        <span className={`inline-flex items-center gap-1 text-[12px] font-semibold px-2.5 py-0.5 rounded-full border ${selectedDomainMeta.bgColor} ${selectedDomainMeta.badgeColor}`}>
-                          <Tag className="w-3 h-3 shrink-0" />
-                          <span>التصنيف: {selectedDomainMeta.name}</span>
-                        </span>
-                        <span className="text-[12px] font-medium text-[#0071e3] bg-[#f5f5f7] px-2.5 py-0.5 rounded-full inline-block">
-                          {selectedProgram.stageLabel}
-                        </span>
-                      </div>
+                    : 'bg-[#ffffff] border-black/[0.06]'
+                }`}
+              >
+                {/* Top compact badges row */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-1 text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full border ${selectedDomainMeta.bgColor} ${selectedDomainMeta.badgeColor}`}>
+                    <Tag className="w-3 h-3 shrink-0" />
+                    <span>{selectedDomainMeta.name}</span>
+                  </span>
+                  <span className="text-[11.5px] font-medium text-[#0071e3] bg-[#f5f5f7] px-2.5 py-0.5 rounded-full">
+                    {selectedProgram.stageLabel}
+                  </span>
+                  <span className="text-[11.5px] font-semibold text-[#6e6e73] bg-[#f5f5f7] px-2.5 py-0.5 rounded-full font-mono tabular-nums">
+                    {selectedHours} ساعات
+                  </span>
+                  {isSelectedProgOngoing && !isSelectedLockedBySeats && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                      جاري تنفيذها
+                    </span>
+                  )}
+                  {isSelectedProgUpcoming && !isSelectedLockedBySeats && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                      قادمة
+                    </span>
+                  )}
+                </div>
 
-                      <h1 className="text-2xl sm:text-3xl font-semibold text-[#1d1d1f] tracking-tight">
-                        {selectedProgram.name}
-                      </h1>
+                {/* Title & concise expandable description */}
+                <div className="space-y-2">
+                  <h1 className="text-xl sm:text-2xl font-bold text-[#1d1d1f] leading-snug">
+                    {selectedProgram.name}
+                  </h1>
 
-                      <p className="text-[14px] text-[#48484a] leading-relaxed max-w-2xl">
+                  {selectedProgram.description && (
+                    <div className="space-y-1 max-w-3xl">
+                      <p
+                        className={`text-[13.5px] text-[#52525b] leading-relaxed ${
+                          !isDescExpanded && isLongDesc ? 'line-clamp-2' : ''
+                        }`}
+                      >
                         {selectedProgram.description}
                       </p>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#86868b] pt-1">
-                        <span>التاريخ: <strong className="text-[#1d1d1f] font-mono">{selectedProgram.gregorianDate} ({selectedProgram.month})</strong></span>
-                        <span>·</span>
-                        <span>الجهة: <strong className="text-[#1d1d1f]">{selectedProgram.organizer}</strong></span>
-                      </div>
-
-                      {/* Seat capacity summary for students & supervisor */}
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 border-t border-black/[0.05] text-[13px]">
-                        <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
-                          <Users className="w-4 h-4 text-[#0071e3] shrink-0" />
-                          <span>عدد المقاعد المتاحة:</span>
-                          <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                            {selectedSeatStats.maxSeats !== null ? selectedSeatStats.maxSeats : 'مفتوح'}
-                          </strong>
-                        </span>
-                        {selectedSeatStats.maxSeats !== null && (
-                          <>
-                            <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                            <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
-                              <span>المقاعد المتبقية:</span>
-                              <strong
-                                className={`font-mono tabular-nums ${
-                                  isSelectedLockedBySeats
-                                    ? 'text-rose-600'
-                                    : selectedSeatStats.remainingSeats !== null && selectedSeatStats.remainingSeats <= 3
-                                    ? 'text-amber-700'
-                                    : 'text-emerald-700'
-                                }`}
-                              >
-                                {selectedSeatStats.remainingSeats}
-                              </strong>
-                            </span>
-                          </>
-                        )}
-                        <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                        <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
-                          <span>المسجلون حالياً:</span>
-                          <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                            {selectedSeatStats.occupiedSeats}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0 flex flex-wrap items-center gap-2">
-                      <button
-                        onClick={() => setProgramForWhatsApp(selectedProgram)}
-                        className="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12px] font-medium rounded-full transition-colors flex items-center justify-center gap-1.5 border border-emerald-200/80 cursor-pointer"
-                        title="إرسال المبادرة للطلاب عبر واتساب"
-                      >
-                        <Share2 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>إرسال واتساب</span>
-                      </button>
-
-                      {isEffectiveSupervisor ? (
-                        <>
-                          <button
-                            onClick={() => setProgramToEdit(selectedProgram)}
-                            className="px-4 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[12px] font-medium rounded-full transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-[#0071e3]" />
-                            <span>تعديل المبادرة</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setProgramToDelete(selectedProgram)}
-                            className="px-4 py-2 text-rose-700 bg-rose-50 hover:bg-rose-100 text-[12px] font-medium rounded-full transition-colors flex items-center justify-center gap-1.5 border border-rose-200/80 cursor-pointer"
-                            title="حذف المبادرة نهائياً"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                            <span>حذف المبادرة</span>
-                          </button>
-
-                          <button
-                            onClick={() => setIsAddTaskOpen(true)}
-                            className="px-4 py-2 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-medium rounded-full transition-all flex items-center justify-center gap-1.5 shadow-none cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>إضافة مهمة تطوعية</span>
-                          </button>
-                        </>
-                      ) : isSelectedProgCompleted ? (
+                      {isLongDesc && (
                         <button
-                          disabled
-                          className="w-full sm:w-auto px-5 py-2.5 bg-stone-100 text-stone-500 text-[13px] font-medium rounded-full flex items-center justify-center gap-1.5 cursor-not-allowed border border-stone-200"
-                          title="المبادرة منتهية ومقفلة"
+                          type="button"
+                          onClick={() => setIsDescExpanded((prev) => !prev)}
+                          className="text-[12px] font-semibold text-[#0071e3] hover:underline cursor-pointer"
                         >
-                          <Lock className="w-4 h-4 text-stone-400" />
-                          <span>المبادرة مقفلة (منتهية)</span>
-                        </button>
-                      ) : isSelectedLockedBySeats && !currentStudentProgramReg ? (
-                        <button
-                          disabled
-                          className="w-full sm:w-auto px-5 py-2.5 bg-rose-50 text-rose-700 text-[13px] font-semibold rounded-full flex items-center justify-center gap-1.5 cursor-not-allowed border border-rose-200"
-                          title="اكتمل العدد المخصص للمقاعد في هذه المبادرة"
-                        >
-                          <Lock className="w-4 h-4 text-rose-600" />
-                          <span>مقفلة · اكتمل العدد</span>
-                        </button>
-                      ) : currentStudentProgramReg ? (
-                        <span className="w-full sm:w-auto px-5 py-2.5 bg-[#f5f5f7] text-[#1d1d1f] text-[13px] font-medium rounded-full flex items-center justify-center gap-1.5 border border-black/[0.06]">
-                          <Check className="w-4 h-4 text-[#0071e3]" />
-                          <span>مشترك في المبادرة</span>
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => handleJoinInitiative(selectedProgram)}
-                          className={`w-full sm:w-auto px-5 py-2.5 text-white text-[13px] font-medium rounded-full transition-all flex items-center justify-center gap-1.5 shadow-none cursor-pointer ${
-                            isSelectedProgOngoing
-                              ? 'bg-emerald-600 hover:bg-emerald-700 shadow-[0_4px_14px_rgba(16,185,129,0.3)]'
-                              : 'bg-[#0071e3] hover:bg-[#0077ed]'
-                          }`}
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          <span>اشتراك في المبادرة</span>
+                          {isDescExpanded ? 'عرض أقل' : 'قراءة المزيد'}
                         </button>
                       )}
                     </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#86868b] pt-0.5">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span className="font-mono text-[#1d1d1f]">{selectedProgram.gregorianDate}</span>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedProgram.organizer}</span>
                   </div>
                 </div>
 
-                {/* Locked banner if completed or seats full */}
-                {isSelectedProgCompleted ? (
-                  <div className="flex items-center gap-2.5 bg-stone-100/90 border border-stone-200 text-stone-700 rounded-2xl px-4 py-3 animate-in fade-in">
-                    <Lock className="w-4 h-4 text-stone-500 shrink-0" />
-                    <span className="font-semibold text-[13px]">
-                      مبادرة منتهية · التسجيل مغلق
+                {/* Unified Bottom Bar: Seats on Right + Concise Actions & Single Lock Badge on Left */}
+                <div className="pt-3.5 border-t border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12.5px] sm:text-[13px]">
+                    <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
+                      <Users className="w-4 h-4 text-[#0071e3] shrink-0" />
+                      <span>عدد المقاعد المتاحة:</span>
+                      <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                        {selectedSeatStats.maxSeats !== null ? selectedSeatStats.maxSeats : 'مفتوح'}
+                      </strong>
+                    </span>
+                    {selectedSeatStats.maxSeats !== null && (
+                      <>
+                        <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
+                        <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
+                          <span>المقاعد المتبقية:</span>
+                          <strong
+                            className={`font-mono tabular-nums ${
+                              isSelectedLockedBySeats
+                                ? 'text-rose-600'
+                                : selectedSeatStats.remainingSeats !== null && selectedSeatStats.remainingSeats <= 3
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {selectedSeatStats.remainingSeats}
+                          </strong>
+                        </span>
+                      </>
+                    )}
+                    <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
+                      <span>المسجلون:</span>
+                      <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                        {selectedSeatStats.occupiedSeats}
+                      </strong>
                     </span>
                   </div>
-                ) : isSelectedLockedBySeats ? (
-                  <div className="flex items-center gap-2.5 bg-rose-50/90 border border-rose-200 text-rose-900 rounded-2xl px-4 py-3 animate-in fade-in">
-                    <Lock className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span className="font-semibold text-[13px]">
-                      اكتمل العدد وتم قفل التسجيل ({selectedSeatStats.occupiedSeats} / {selectedSeatStats.maxSeats})
-                    </span>
+
+                  <div className="shrink-0 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setProgramForWhatsApp(selectedProgram)}
+                      className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12px] font-semibold rounded-full transition-colors flex items-center justify-center gap-1.5 border border-emerald-200/80 cursor-pointer"
+                      title="إرسال المبادرة عبر واتساب"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>واتساب</span>
+                    </button>
+
+                    {isEffectiveSupervisor ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setProgramToEdit(selectedProgram)}
+                          className="px-3.5 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[12px] font-semibold rounded-full transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-[#0071e3]" />
+                          <span>تعديل</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setProgramToDelete(selectedProgram)}
+                          className="px-3.5 py-2 text-rose-700 bg-rose-50 hover:bg-rose-100 text-[12px] font-semibold rounded-full transition-colors flex items-center gap-1.5 border border-rose-200/80 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          <span>حذف</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setIsAddTaskOpen(true)}
+                          className="px-3.5 py-2 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold rounded-full transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>إضافة مهمة</span>
+                        </button>
+                      </>
+                    ) : isSelectedProgCompleted || (isSelectedLockedBySeats && !currentStudentProgramReg) ? (
+                      <span className="px-4 py-2 bg-rose-50 text-rose-700 text-[12.5px] font-semibold rounded-full inline-flex items-center gap-1.5 border border-rose-200">
+                        <Lock className="w-3.5 h-3.5 text-rose-600" />
+                        <span>مقفلة</span>
+                      </span>
+                    ) : currentStudentProgramReg ? (
+                      <span className="px-4 py-2 bg-[#f5f5f7] text-[#1d1d1f] text-[12.5px] font-semibold rounded-full inline-flex items-center gap-1.5 border border-black/[0.06]">
+                        <Check className="w-4 h-4 text-[#0071e3]" />
+                        <span>مشترك</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleJoinInitiative(selectedProgram)}
+                        className={`px-4 py-2 text-white text-[12.5px] font-semibold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                          isSelectedProgOngoing
+                            ? 'bg-emerald-600 hover:bg-emerald-700'
+                            : 'bg-[#0071e3] hover:bg-[#0077ed]'
+                        }`}
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>اشتراك</span>
+                      </button>
+                    )}
                   </div>
-                ) : null}
-              </>
+                </div>
+              </div>
             );
           })()}
 
@@ -1322,153 +1341,387 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
             </div>
           )}
 
-          {/* Tasks List */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-lg font-semibold text-[#1d1d1f] tracking-tight">
-                المهام التطوعية ({tasksForSelectedProgram.length})
-              </h2>
-            </div>
+          {/* Participants & Reports Section (Horizontal Layout: Large Name + Phrase + Initiative Name beside Photo) */}
+          {(() => {
+            const programReports = reports.filter(
+              (rep) =>
+                rep.programId === selectedProgram.id ||
+                selectedProgramRegs.some((r) => r.id === rep.registrationId) ||
+                (rep.programName && rep.programName.trim() === selectedProgram.name.trim())
+            );
 
-            {tasksForSelectedProgram.length === 0 ? (
-              <div className="text-center py-12 bg-[#ffffff] rounded-3xl border border-black/[0.04] p-8 space-y-3">
-                <HeartHandshake className="w-9 h-9 text-[#86868b] mx-auto opacity-40" />
-                <h3 className="text-base font-semibold text-[#1d1d1f]">لا توجد مهام تطوعية بعد</h3>
-                {isEffectiveSupervisor && (
-                  <button
-                    onClick={() => setIsAddTaskOpen(true)}
-                    className="px-4 py-2 bg-[#0071e3] text-white text-[13px] rounded-full cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>إضافة مهمة تطوعية</span>
-                  </button>
+            const acceptedRegs = selectedProgramRegs.filter(
+              (r) =>
+                r.approvalStatus !== 'rejected' &&
+                r.attendanceStatus !== 'absent' &&
+                (r.approvalStatus === 'approved' ||
+                  r.attendanceStatus === 'attended' ||
+                  r.attendanceStatus === 'completed')
+            );
+
+            type ParticipantEntry = {
+              key: string;
+              studentName: string;
+              gradeLabel: string;
+              isCompleted: boolean;
+              hoursAwarded: number;
+              report?: StudentReport;
+              canViewPhoto: boolean;
+            };
+
+            const participantMap = new Map<string, ParticipantEntry>();
+
+            acceptedRegs.forEach((reg) => {
+              const stu = students.find(
+                (s) =>
+                  s.id === reg.studentId ||
+                  (reg.studentMobile && s.mobile === reg.studentMobile)
+              );
+              const matchedReport =
+                programReports.find((rep) => rep.registrationId === reg.id) ||
+                programReports.find((rep) => rep.studentId === reg.studentId);
+
+              const gradeLabel =
+                [stu?.grade, stu?.classroom]
+                  .filter((v) => v && v.trim() !== '')
+                  .join(' · ') ||
+                ((stu?.stage || reg.studentStage) === 'primary'
+                  ? 'الابتدائية'
+                  : (stu?.stage || reg.studentStage) === 'intermediate'
+                  ? 'المتوسطة'
+                  : '');
+
+              const existing = participantMap.get(reg.studentId);
+              const isCompleted = reg.attendanceStatus === 'completed';
+              const hoursAwarded = isCompleted ? reg.hoursAwarded || 0 : 0;
+
+              if (!existing) {
+                participantMap.set(reg.studentId, {
+                  key: reg.studentId || reg.id,
+                  studentName: stu?.name || reg.studentName || 'طالب مشارك',
+                  gradeLabel,
+                  isCompleted,
+                  hoursAwarded,
+                  report: matchedReport,
+                  canViewPhoto: Boolean(
+                    matchedReport &&
+                      matchedReport.photoDataUrl &&
+                      (isEffectiveSupervisor || matchedReport.showPhotoToVisitors)
+                  ),
+                });
+              } else {
+                const mergedReport = existing.report || matchedReport;
+                participantMap.set(reg.studentId, {
+                  ...existing,
+                  isCompleted: existing.isCompleted || isCompleted,
+                  hoursAwarded: existing.hoursAwarded + hoursAwarded,
+                  report: mergedReport,
+                  canViewPhoto: Boolean(
+                    mergedReport &&
+                      mergedReport.photoDataUrl &&
+                      (isEffectiveSupervisor || mergedReport.showPhotoToVisitors)
+                  ),
+                });
+              }
+            });
+
+            programReports.forEach((rep) => {
+              if (!participantMap.has(rep.studentId)) {
+                const stu = students.find((s) => s.id === rep.studentId);
+                const gradeLabel =
+                  [stu?.grade, stu?.classroom]
+                    .filter((v) => v && v.trim() !== '')
+                    .join(' · ') ||
+                  (stu?.stage === 'primary'
+                    ? 'الابتدائية'
+                    : stu?.stage === 'intermediate'
+                    ? 'المتوسطة'
+                    : '');
+                participantMap.set(rep.studentId, {
+                  key: rep.studentId || rep.id,
+                  studentName: stu?.name || rep.studentName || 'طالب مشارك',
+                  gradeLabel,
+                  isCompleted: true,
+                  hoursAwarded: 0,
+                  report: rep,
+                  canViewPhoto: Boolean(
+                    rep.photoDataUrl && (isEffectiveSupervisor || rep.showPhotoToVisitors)
+                  ),
+                });
+              }
+            });
+
+            const participants = Array.from(participantMap.values()).sort((a, b) => {
+              const rankA = a.canViewPhoto ? 0 : a.report ? 1 : 2;
+              const rankB = b.canViewPhoto ? 0 : b.report ? 1 : 2;
+              if (rankA !== rankB) return rankA - rankB;
+              return a.studentName.localeCompare(b.studentName, 'ar');
+            });
+
+            return (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-base sm:text-lg font-bold text-[#1d1d1f] flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#0071e3] shrink-0" />
+                    <span>المشاركون ({participants.length})</span>
+                  </h2>
+                </div>
+
+                {participants.length === 0 ? (
+                  <div className="bg-[#ffffff] rounded-3xl p-8 text-center border border-black/[0.05] text-[13px] text-[#86868b]">
+                    لا يوجد مشاركون معتمدون حتى الآن.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    {participants.map((item) => (
+                      <div
+                        key={item.key}
+                        className="bg-[#ffffff] rounded-3xl p-4 sm:p-5 border border-black/[0.06] shadow-[0_2px_10px_rgba(0,0,0,0.025)] hover:shadow-[0_6px_18px_rgba(0,0,0,0.05)] transition-shadow flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4"
+                      >
+                        {/* Right side (RTL): Large Student Name -> Report Phrase -> Initiative Name */}
+                        <div className="flex-1 min-w-0 flex flex-col justify-center space-y-2">
+                          {/* 1. Large Student Name */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-[17px] sm:text-[19px] font-bold text-[#1d1d1f] leading-snug">
+                              {item.studentName}
+                            </h4>
+                            {item.isCompleted && item.hoursAwarded > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-mono tabular-nums shrink-0">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>{item.hoursAwarded}س</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* 2. Concise Report Phrase directly beneath Name */}
+                          {item.report ? (
+                            <p className="text-[14.5px] sm:text-[15.5px] font-semibold text-[#0071e3] leading-snug">
+                              «{item.report.reportText}»
+                            </p>
+                          ) : (
+                            <p className="text-[13px] text-[#86868b]">
+                              {item.gradeLabel || 'مشارك في المبادرة'}
+                            </p>
+                          )}
+
+                          {/* 3. Initiative Name cleanly styled beneath the phrase */}
+                          <div className="pt-0.5 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#52525b] bg-[#f5f5f7] border border-black/[0.05] px-2.5 py-1 rounded-xl max-w-full">
+                              <Award className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span className="truncate">
+                                {item.report?.programName || selectedProgram.name}
+                              </span>
+                            </span>
+                            {item.report && item.gradeLabel && (
+                              <span className="text-[11px] text-[#86868b]">
+                                {item.gradeLabel}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Administration controls: Edit / Delete Photo */}
+                          {isEffectiveSupervisor && item.report && (
+                            <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
+                              {onSaveReport && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingReport(item.report!)}
+                                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] border border-black/[0.06] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Edit3 className="w-3 h-3 text-[#0071e3]" />
+                                  <span>{item.report.photoDataUrl ? 'تعديل الصورة' : 'إضافة صورة'}</span>
+                                </button>
+                              )}
+                              {item.report.photoDataUrl && onDeleteReportPhoto && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingPhotoReport(item.report!)}
+                                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3 text-rose-600" />
+                                  <span>حذف الصورة</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Left side (RTL): Landscape Photo beside Name (ONLY when allowed by student or viewed by supervisor) */}
+                        {item.report && item.report.photoDataUrl && item.canViewPhoto && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewReport(item.report!)}
+                            className="relative w-full sm:w-44 md:w-48 aspect-video rounded-2xl bg-[#f5f5f7] overflow-hidden shrink-0 border border-black/[0.07] group cursor-pointer block"
+                          >
+                            <img
+                              src={item.report.photoDataUrl}
+                              alt={`توثيق ${item.studentName}`}
+                              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                            />
+                            {isEffectiveSupervisor && !item.report.showPhotoToVisitors && (
+                              <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/75 text-white">
+                                <EyeOff className="w-2.5 h-2.5" />
+                                <span>مخفية</span>
+                              </span>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {tasksForSelectedProgram.map((task) => {
-                  const taskRegs = registrations.filter(
-                    (r) => r.taskId === task.id && r.approvalStatus !== 'rejected' && r.attendanceStatus !== 'absent'
-                  );
-                  const programSeatStats = getProgramSeatStats(selectedProgram, tasks, registrations);
-                  const isFull = taskRegs.length >= task.maxVolunteers || programSeatStats.isFull;
-                  const alreadyRegistered = isStudentRegistered(task.id);
+            );
+          })()}
 
-                  return (
-                    <div
-                      key={task.id}
-                      className="bg-[#ffffff] rounded-3xl p-6 border border-black/[0.04] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-col justify-between space-y-4"
+          {/* Tasks List (concise, shown when tasks exist or for supervisor) */}
+          {(tasksForSelectedProgram.length > 0 || isEffectiveSupervisor) && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-base sm:text-lg font-bold text-[#1d1d1f]">
+                  المهام ({tasksForSelectedProgram.length})
+                </h2>
+              </div>
+
+              {tasksForSelectedProgram.length === 0 ? (
+                <div className="text-center py-8 bg-[#ffffff] rounded-3xl border border-black/[0.05] p-6 space-y-3">
+                  <HeartHandshake className="w-7 h-7 text-[#86868b] mx-auto opacity-40" />
+                  <h3 className="text-sm font-semibold text-[#1d1d1f]">لا توجد مهام فرعية</h3>
+                  {isEffectiveSupervisor && (
+                    <button
+                      type="button"
+                      onClick={() => setIsAddTaskOpen(true)}
+                      className="px-4 py-2 bg-[#0071e3] text-white text-[12.5px] font-semibold rounded-full cursor-pointer inline-flex items-center gap-1.5"
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between text-[11px] text-[#86868b]">
-                          <span>
-                            {task.stage === 'all'
-                              ? 'جميع المراحل'
-                              : task.stage === 'primary'
-                              ? 'المرحلة الابتدائية'
-                              : 'المرحلة المتوسطة'}
-                          </span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>إضافة مهمة</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {tasksForSelectedProgram.map((task) => {
+                    const taskRegs = registrations.filter(
+                      (r) => r.taskId === task.id && r.approvalStatus !== 'rejected' && r.attendanceStatus !== 'absent'
+                    );
+                    const programSeatStats = getProgramSeatStats(selectedProgram, tasks, registrations);
+                    const isFull = taskRegs.length >= task.maxVolunteers || programSeatStats.isFull;
+                    const alreadyRegistered = isStudentRegistered(task.id);
 
-                          <div className="flex items-center gap-1.5">
-                            {isEffectiveSupervisor && (
-                              <div className="flex items-center gap-0.5">
-                                <button
-                                  onClick={() => setTaskToEdit(task)}
-                                  className="p-1 text-[#86868b] hover:text-[#0071e3] hover:bg-[#f5f5f7] rounded-full transition-colors cursor-pointer"
-                                  title="تعديل المهمة"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => setTaskToDelete(task)}
-                                  className="p-1 text-[#86868b] hover:text-red-600 hover:bg-red-50 rounded-full transition-colors cursor-pointer"
-                                  title="حذف المهمة نهائياً"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
+                    return (
+                      <div
+                        key={task.id}
+                        className="bg-[#ffffff] rounded-3xl p-5 border border-black/[0.05] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-col justify-between space-y-3.5"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between text-[11px] text-[#86868b]">
+                            <span>
+                              {task.stage === 'all'
+                                ? 'جميع المراحل'
+                                : task.stage === 'primary'
+                                ? 'الابتدائية'
+                                : 'المتوسطة'}
+                            </span>
 
-                            <span className="font-mono text-[#0071e3] font-semibold bg-[#f5f5f7] px-2.5 py-0.5 rounded-full">
-                              {task.hours} ساعات معتمدة
+                            <div className="flex items-center gap-1.5">
+                              {isEffectiveSupervisor && (
+                                <div className="flex items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setTaskToEdit(task)}
+                                    className="p-1 text-[#86868b] hover:text-[#0071e3] hover:bg-[#f5f5f7] rounded-full transition-colors cursor-pointer"
+                                    title="تعديل المهمة"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setTaskToDelete(task)}
+                                    className="p-1 text-[#86868b] hover:text-red-600 hover:bg-red-50 rounded-full transition-colors cursor-pointer"
+                                    title="حذف المهمة"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+
+                              <span className="font-mono text-[#0071e3] font-semibold bg-[#f5f5f7] px-2.5 py-0.5 rounded-full">
+                                {task.hours} ساعات
+                              </span>
+                            </div>
+                          </div>
+
+                          <h3 className="text-[15px] font-bold text-[#1d1d1f] leading-snug">
+                            {task.title}
+                          </h3>
+
+                          {task.description && (
+                            <p className="text-[12.5px] text-[#6e6e73] leading-relaxed line-clamp-2">
+                              {task.description}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#86868b] pt-1">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5 shrink-0" />
+                              <span>{task.date}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>{task.time}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <MapPin className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{task.location}</span>
                             </span>
                           </div>
                         </div>
 
-                        <h3 className="text-base font-semibold text-[#1d1d1f] tracking-tight leading-snug">
-                          {task.title}
-                        </h3>
+                        <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between gap-2">
+                          <div className="text-[12px] text-[#6e6e73] flex flex-wrap items-center gap-x-2">
+                            <span>
+                              عدد المقاعد المتاحة: <strong className="font-mono tabular-nums text-[#1d1d1f]">{task.maxVolunteers}</strong>
+                            </span>
+                            <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
+                            <span>
+                              المتبقية: <strong className={`font-mono tabular-nums ${
+                                isFull ? 'text-rose-600' : 'text-emerald-700'
+                              }`}>{Math.max(0, task.maxVolunteers - taskRegs.length)}</strong>
+                            </span>
+                          </div>
 
-                        <p className="text-[13px] text-[#86868b] leading-relaxed">
-                          {task.description}
-                        </p>
-
-                        {/* Timing and Location */}
-                        <div className="grid grid-cols-2 gap-2 text-[12px] text-[#86868b] pt-2 border-t border-black/[0.04]">
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-[#86868b] shrink-0" />
-                            <span className="truncate">{task.date}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-[#86868b] shrink-0" />
-                            <span className="truncate">{task.time}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 col-span-2">
-                            <MapPin className="w-3.5 h-3.5 text-[#86868b] shrink-0" />
-                            <span className="truncate">{task.location}</span>
-                          </div>
+                          {alreadyRegistered ? (
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>مسجل</span>
+                            </span>
+                          ) : getProgramStatus(selectedProgram) === 'completed' || isFull ? (
+                            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-full">
+                              <Lock className="w-3.5 h-3.5 text-rose-600" />
+                              <span>مقفلة</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                currentStudent
+                                  ? onConfirmRegistration(currentStudent, task.id)
+                                  : setTaskForRegistration(task)
+                              }
+                              className="px-3.5 py-1.5 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold rounded-full transition-all flex items-center gap-1 cursor-pointer"
+                            >
+                              <span>اشتراك</span>
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
-
-                      {/* Footer & Registration CTA */}
-                      <div className="pt-3 border-t border-black/[0.04] flex items-center justify-between gap-3">
-                        <div className="text-[12px] text-[#6e6e73] flex flex-wrap items-center gap-x-2">
-                          <span>
-                            عدد المقاعد المتاحة: <strong className="font-mono tabular-nums text-[#1d1d1f]">{task.maxVolunteers}</strong>
-                          </span>
-                          <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                          <span>
-                            المتبقية: <strong className={`font-mono tabular-nums ${
-                              isFull ? 'text-rose-600' : 'text-emerald-700'
-                            }`}>{Math.max(0, task.maxVolunteers - taskRegs.length)}</strong>
-                          </span>
-                        </div>
-
-                        {alreadyRegistered ? (
-                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-700 bg-emerald-50 px-3.5 py-1.5 rounded-full">
-                            <Check className="w-3.5 h-3.5" />
-                            <span>أنت مسجل بالفعل</span>
-                          </span>
-                        ) : getProgramStatus(selectedProgram) === 'completed' ? (
-                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-stone-500 bg-stone-100 px-3 py-1.5 rounded-full">
-                            <Lock className="w-3.5 h-3.5 text-stone-400" />
-                            <span>المهمة مقفلة</span>
-                          </span>
-                        ) : isFull ? (
-                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-full">
-                            <Lock className="w-3.5 h-3.5 text-rose-600" />
-                            <span>مقفلة · اكتمل العدد</span>
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() =>
-                              currentStudent
-                                ? onConfirmRegistration(currentStudent, task.id)
-                                : setTaskForRegistration(task)
-                            }
-                            className="px-4 py-2 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-normal rounded-full transition-all flex items-center gap-1 shadow-none cursor-pointer"
-                          >
-                            <span>اشتراك في المهمة</span>
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Supervisor View: Students who Requested to Join this Initiative */}
           {isEffectiveSupervisor && (
@@ -1658,6 +1911,165 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
         </div>
       )}
 
+      {/* Landscape Photo Lightbox */}
+      {previewReport && (
+        <div
+          onClick={() => setPreviewReport(null)}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#ffffff] rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-3 relative"
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewReport(null)}
+              className="absolute top-4 left-4 p-1.5 text-[#86868b] hover:text-[#1d1d1f] hover:bg-black/[0.05] rounded-full transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="pl-8">
+              <h4 className="text-base font-bold text-[#1d1d1f]">
+                {previewReport.studentName}
+              </h4>
+              <p className="text-[12px] text-[#86868b]">{previewReport.programName}</p>
+            </div>
+
+            <div className="aspect-video w-full rounded-2xl overflow-hidden border border-black/[0.08] bg-[#f5f5f7]">
+              <img
+                src={previewReport.photoDataUrl}
+                alt={`توثيق ${previewReport.studentName}`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-[13.5px] font-bold text-[#1d1d1f] bg-[#f5f5f7] px-3.5 py-1.5 rounded-full">
+                «{previewReport.reportText}»
+              </span>
+              {isEffectiveSupervisor && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    previewReport.showPhotoToVisitors
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {previewReport.showPhotoToVisitors ? (
+                    <>
+                      <Eye className="w-3 h-3" />
+                      <span>ظاهرة للزائرين</span>
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff className="w-3 h-3" />
+                      <span>مخفية عن الزائرين · ظاهرة للإدارة</span>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+
+            {/* Administration Photo Actions inside Lightbox */}
+            {isEffectiveSupervisor && (onSaveReport || onDeleteReportPhoto) && (
+              <div className="pt-3 border-t border-black/[0.06] flex flex-wrap items-center justify-end gap-2">
+                {onSaveReport && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = previewReport;
+                      setPreviewReport(null);
+                      setEditingReport(target);
+                    }}
+                    className="px-4 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[12px] font-semibold rounded-full transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#0071e3]" />
+                    <span>تعديل الصورة والتقرير</span>
+                  </button>
+                )}
+                {previewReport.photoDataUrl && onDeleteReportPhoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = previewReport;
+                      setPreviewReport(null);
+                      setDeletingPhotoReport(target);
+                    }}
+                    className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[12px] font-semibold rounded-full transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    <span>حذف الصورة</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Administration Edit Student Photo & Report Modal */}
+      {isEffectiveSupervisor && editingReport && onSaveReport && (
+        <StudentReportModal
+          isOpen={!!editingReport}
+          onClose={() => setEditingReport(null)}
+          registrationId={editingReport.registrationId}
+          programId={editingReport.programId}
+          programName={editingReport.programName || selectedProgram?.name || 'مبادرة تطوعية'}
+          taskId={editingReport.taskId || editingReport.registrationId}
+          studentId={editingReport.studentId}
+          studentName={editingReport.studentName}
+          existingReport={editingReport}
+          isAdminMode
+          onSaveReport={(updated) => {
+            onSaveReport(updated);
+            setEditingReport(null);
+          }}
+        />
+      )}
+
+      {/* Administration Delete Photo Confirmation Modal */}
+      {isEffectiveSupervisor && deletingPhotoReport && onDeleteReportPhoto && (
+        <div
+          onClick={() => setDeletingPhotoReport(null)}
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#ffffff] rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-black/[0.06] space-y-4 text-center"
+          >
+            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[#1d1d1f]">تأكيد حذف الصورة</h3>
+              <p className="text-[13px] text-[#6e6e73] leading-relaxed">
+                سيتم حذف صورة الطالب <strong className="text-[#1d1d1f]">«{deletingPhotoReport.studentName}»</strong> مع الإبقاء على نص التقرير المختصر.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeletingPhotoReport(null)}
+                className="flex-1 py-2.5 text-[13px] font-semibold text-[#1d1d1f] bg-[#f5f5f7] hover:bg-[#e8e8ed] rounded-full transition-colors cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteReportPhoto(deletingPhotoReport.id);
+                  setDeletingPhotoReport(null);
+                }}
+                className="flex-1 py-2.5 text-[13px] font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-full transition-colors cursor-pointer"
+              >
+                نعم، حذف الصورة
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Add Program Modal */}
       {isEffectiveSupervisor && (
         <AddProgramModal
@@ -1677,7 +2089,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
         />
       )}
 
-      {/* Task Registration Modal (Mobile + Last 5 digits) */}
+      {/* Task Registration Modal (Mobile + Password) */}
       {taskForRegistration && (
         <TaskRegistrationModal
           task={taskForRegistration}
@@ -1686,8 +2098,8 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
           currentStudent={currentStudent}
           isOpen={!!taskForRegistration}
           onClose={() => setTaskForRegistration(null)}
-          onConfirmRegistration={(student, taskId) => {
-            onConfirmRegistration(student, taskId);
+          onConfirmRegistration={(student, taskId, enteredPassword) => {
+            onConfirmRegistration(student, taskId, enteredPassword);
             setTaskForRegistration(null);
           }}
         />

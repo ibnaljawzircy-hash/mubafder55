@@ -58,6 +58,9 @@ export interface Student {
   completedTasksCount: number;
   registeredDate: string;
   badgeLevel: string;
+  passwordHash?: string;
+  password?: string;
+  isFirstLogin?: boolean;
 }
 
 export interface VolunteerRegistration {
@@ -86,4 +89,18 @@ export interface ActivityDomainMeta {
   color: string;
   bgColor: string;
   badgeColor: string;
+}
+
+export interface StudentReport {
+  id: string;
+  registrationId: string;
+  programId: string;
+  programName: string;
+  taskId: string;
+  studentId: string;
+  studentName: string;
+  reportText: string;
+  photoDataUrl: string;
+  showPhotoToVisitors: boolean;
+  updatedAt: string;
 }

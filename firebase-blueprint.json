@@ -15,7 +15,10 @@
         "totalHours": { "type": "number", "description": "Total confirmed volunteer hours" },
         "completedTasksCount": { "type": "number", "description": "Number of completed initiatives" },
         "registeredDate": { "type": "string", "description": "Date registered", "maxLength": 50 },
-        "badgeLevel": { "type": "string", "description": "Badge level achieved", "maxLength": 100 }
+        "badgeLevel": { "type": "string", "description": "Badge level achieved", "maxLength": 100 },
+        "passwordHash": { "type": "string", "description": "Salted PBKDF2-SHA256 password hash", "maxLength": 256 },
+        "password": { "type": "string", "description": "Optional legacy initial password if pre-seeded in DB", "maxLength": 128 },
+        "isFirstLogin": { "type": "boolean", "description": "Whether student must set a new password on first login (defaults to true)" }
       },
       "required": ["name", "mobile", "stage", "grade", "schoolName"]
     },
@@ -101,6 +104,25 @@
         "rating": { "type": "number", "description": "Student rating from 1 to 5" }
       },
       "required": ["taskId", "studentId", "studentName", "registeredAt", "attendanceStatus"]
+    },
+    "studentReport": {
+      "title": "StudentReport",
+      "description": "Concise student participation report (up to 3 words) with one compressed landscape photo and visitor visibility preference",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Report identifier (matches registrationId)", "maxLength": 128 },
+        "registrationId": { "type": "string", "description": "Associated registration ID", "maxLength": 128 },
+        "programId": { "type": "string", "description": "Associated program ID", "maxLength": 128 },
+        "programName": { "type": "string", "description": "Associated program name", "maxLength": 300 },
+        "taskId": { "type": "string", "description": "Associated task ID", "maxLength": 128 },
+        "studentId": { "type": "string", "description": "Student ID", "maxLength": 128 },
+        "studentName": { "type": "string", "description": "Student display name", "maxLength": 200 },
+        "reportText": { "type": "string", "description": "Short report text (max 3 words)", "maxLength": 80 },
+        "photoDataUrl": { "type": "string", "description": "Compressed 16:9 landscape JPEG data URL (empty string if deleted by administration)", "maxLength": 160000 },
+        "showPhotoToVisitors": { "type": "boolean", "description": "Whether visitors can view the photo (always visible to admin)" },
+        "updatedAt": { "type": "string", "description": "Last updated timestamp", "maxLength": 64 }
+      },
+      "required": ["registrationId", "programId", "studentId", "studentName", "reportText", "photoDataUrl", "showPhotoToVisitors", "updatedAt"]
     }
   },
   "firestore": {
@@ -119,6 +141,10 @@
     "/registrations/{registrationId}": {
       "schema": "volunteerRegistration",
       "description": "Collection of task participation and approvals"
+    },
+    "/reports/{reportId}": {
+      "schema": "studentReport",
+      "description": "Collection of concise student participation reports and compressed landscape photos"
     }
   }
 }

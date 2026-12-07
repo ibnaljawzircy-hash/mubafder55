@@ -1,7 +1,26 @@
 import React, { useState } from 'react';
-import { Award, Calendar, CheckCircle2, Clock, QrCode, Star, UserCheck } from 'lucide-react';
-import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from '../../types';
+import {
+  Award,
+  Calendar,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  Eye,
+  EyeOff,
+  QrCode,
+  Star,
+  UserCheck,
+} from 'lucide-react';
+import {
+  ActivityProgram,
+  Student,
+  StudentReport,
+  VolunteerRegistration,
+  VolunteerTask,
+} from '../../types';
 import { VolunteerIndicators } from '../VolunteerIndicators';
+import { StudentReportModal } from './StudentReportModal';
 
 interface StudentDashboardProps {
   student: Student;
@@ -9,10 +28,13 @@ interface StudentDashboardProps {
   students?: Student[];
   tasks: VolunteerTask[];
   registrations: VolunteerRegistration[];
+  reports?: StudentReport[];
   onCheckInByCode: (code: string) => { success: boolean; message: string };
   onViewCertificate: () => void;
   onExploreTasks: () => void;
   onRateRegistration?: (registrationId: string, rating: number) => void;
+  onSaveReport?: (report: StudentReport) => void;
+  onToggleReportVisibility?: (reportId: string, showPhotoToVisitors: boolean) => void;
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -21,13 +43,23 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   students = [],
   tasks,
   registrations,
+  reports = [],
   onCheckInByCode,
   onViewCertificate,
   onExploreTasks,
   onRateRegistration,
+  onSaveReport,
+  onToggleReportVisibility,
 }) => {
   const [inputCode, setInputCode] = useState('');
   const [checkInMsg, setCheckInMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [reportModalTarget, setReportModalTarget] = useState<{
+    registrationId: string;
+    programId: string;
+    programName: string;
+    taskId: string;
+    existingReport?: StudentReport;
+  } | null>(null);
 
   const studentRegs = registrations.filter((r) => r.studentId === student.id);
 
@@ -283,6 +315,108 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </div>
                     </div>
                   )}
+                  {/* Student Short Report & Landscape Photo Upload / Visibility Toggle */}
+                  {(reg.attendanceStatus === 'completed' ||
+                    reg.approvalStatus === 'approved' ||
+                    reg.attendanceStatus === 'attended') &&
+                    onSaveReport && (() => {
+                      const existingReport = reports.find(
+                        (rep) => rep.registrationId === reg.id || rep.id === reg.id
+                      );
+                      const resolvedProgramId = reg.programId || task?.programId || reg.taskId;
+                      const resolvedProgramName =
+                        reg.programName || task?.programName || task?.title || 'مبادرة تطوعية';
+
+                      return (
+                        <div className="pt-2.5 mt-2 border-t border-black/[0.04]">
+                          {existingReport ? (
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-2.5 bg-[#f5f5f7] rounded-2xl border border-black/[0.05]">
+                              {existingReport.photoDataUrl ? (
+                                <div className="w-28 aspect-video rounded-xl overflow-hidden border border-black/[0.06] shrink-0 bg-white">
+                                  <img
+                                    src={existingReport.photoDataUrl}
+                                    alt="صورة التوثيق"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                              ) : null}
+
+                              <div className="flex-1 min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-[12.5px] font-bold text-[#1d1d1f]">
+                                    «{existingReport.reportText}»
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {existingReport.photoDataUrl && onToggleReportVisibility && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onToggleReportVisibility(
+                                          existingReport.id,
+                                          !existingReport.showPhotoToVisitors
+                                        )
+                                      }
+                                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors flex items-center gap-1 cursor-pointer ${
+                                        existingReport.showPhotoToVisitors
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                          : 'bg-white text-[#6e6e73] border-black/[0.08] hover:bg-black/[0.03]'
+                                      }`}
+                                    >
+                                      {existingReport.showPhotoToVisitors ? (
+                                        <>
+                                          <Eye className="w-3 h-3" />
+                                          <span>الصورة ظاهرة للزائرين</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <EyeOff className="w-3 h-3" />
+                                          <span>مخفية عن الزائرين</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReportModalTarget({
+                                        registrationId: reg.id,
+                                        programId: resolvedProgramId,
+                                        programName: resolvedProgramName,
+                                        taskId: reg.taskId,
+                                        existingReport,
+                                      })
+                                    }
+                                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white text-[#0071e3] border border-black/[0.08] hover:bg-[#f0f7ff] transition-colors flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3 h-3" />
+                                    <span>تعديل</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReportModalTarget({
+                                  registrationId: reg.id,
+                                  programId: resolvedProgramId,
+                                  programName: resolvedProgramName,
+                                  taskId: reg.taskId,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0071e3]/10 hover:bg-[#0071e3]/15 text-[#0071e3] text-[12px] font-semibold rounded-full transition-colors cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>رفع تقرير مختصر وصورة</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </div>
 
                 <div className="text-left sm:text-right font-mono tabular-nums self-end sm:self-center">
@@ -295,6 +429,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         )}
       </div>
+
+      {reportModalTarget && onSaveReport && (
+        <StudentReportModal
+          isOpen={!!reportModalTarget}
+          onClose={() => setReportModalTarget(null)}
+          registrationId={reportModalTarget.registrationId}
+          programId={reportModalTarget.programId}
+          programName={reportModalTarget.programName}
+          taskId={reportModalTarget.taskId}
+          studentId={student.id}
+          studentName={student.name}
+          existingReport={reportModalTarget.existingReport}
+          onSaveReport={onSaveReport}
+        />
+      )}
     </div>
   );
 };

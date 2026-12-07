@@ -9,6 +9,7 @@ import {
   Lock,
   Plus,
   Send,
+  UserCheck,
 } from 'lucide-react';
 import { ACTIVITY_DOMAINS } from '../../data/yanbuPlanData';
 import { ActivityProgram, Student, VolunteerRegistration, VolunteerTask } from '../../types';
@@ -131,8 +132,15 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     )
     .slice(0, 5);
 
+  const pendingRequestsCount = registrations.filter(
+    (r) =>
+      r.approvalStatus !== 'rejected' &&
+      r.attendanceStatus !== 'completed' &&
+      (r.approvalStatus === 'pending' || (r.attendanceStatus === 'registered' && !r.approvalStatus))
+  ).length;
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
+    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
       {/* Top Banner and 5 Strategic KPIs */}
       <VolunteerIndicators
         programs={programs}
@@ -141,40 +149,53 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         registrations={registrations}
         headingLevel="h1"
         actions={
-          <>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
+            <button
+              onClick={() => onNavigate('approvals')}
+              className="col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-[38px] px-4 py-2 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold rounded-2xl sm:rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <UserCheck className="w-4 h-4 shrink-0" />
+              <span>لوحة القبول</span>
+              {pendingRequestsCount > 0 && (
+                <span className="bg-white/25 text-white text-[11px] font-bold px-1.5 py-0.2 rounded-full font-mono tabular-nums">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+
             <button
               onClick={() => onNavigate('attendance')}
-              className="px-4 py-2 bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-medium rounded-full transition-all flex items-center gap-1.5 shadow-none cursor-pointer"
+              className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[12.5px] font-semibold rounded-2xl sm:rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>تحضير وتوثيق الساعات</span>
+              <CheckCircle2 className="w-4 h-4 text-[#0071e3] shrink-0" />
+              <span>توثيق الساعات</span>
             </button>
 
             <button
               onClick={() => onNavigate('programs')}
-              className="px-4 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[13px] font-medium rounded-full transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 bg-[#f5f5f7] hover:bg-[#e8e8ed] text-[#1d1d1f] text-[12.5px] font-semibold rounded-2xl sm:rounded-full transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#0071e3]" />
+              <Plus className="w-4 h-4 text-[#0071e3] shrink-0" />
               <span>إدارة المبادرات</span>
             </button>
 
             <button
               onClick={() => onNavigate('non-participating')}
-              className="px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[13px] font-medium rounded-full border border-amber-200/80 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[12.5px] font-semibold rounded-2xl sm:rounded-full border border-amber-200/80 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <AlertCircle className="w-4 h-4 text-amber-600" />
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>غير المشاركين</span>
               <span className="font-mono tabular-nums font-bold">({nonParticipatingStudents.length})</span>
             </button>
 
             <button
               onClick={onExportExcel}
-              className="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[13px] font-medium rounded-full transition-colors flex items-center gap-1.5 border border-emerald-200/80 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12.5px] font-semibold rounded-2xl sm:rounded-full transition-colors flex items-center justify-center gap-1.5 border border-emerald-200/80 cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>تصدير تقرير إكسل</span>
+              <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>تصدير إكسل</span>
             </button>
-          </>
+          </div>
         }
       />
 

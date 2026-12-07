@@ -40,7 +40,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'name', 'mobile', 'stage', 'grade', 'classroom',
           'schoolName', 'totalHours', 'completedTasksCount',
-          'registeredDate', 'badgeLevel'
+          'registeredDate', 'badgeLevel', 'passwordHash', 'password', 'isFirstLogin'
         ])
         && isOptionalString(data, 'id', 128)
         && data.name is string && data.name.size() > 0 && data.name.size() <= 200
@@ -52,7 +52,10 @@ service cloud.firestore {
         && (!('totalHours' in data) || (data.totalHours is number && data.totalHours >= 0 && data.totalHours <= 10000))
         && (!('completedTasksCount' in data) || (data.completedTasksCount is number && data.completedTasksCount >= 0 && data.completedTasksCount <= 10000))
         && isOptionalString(data, 'registeredDate', 50)
-        && isOptionalString(data, 'badgeLevel', 100);
+        && isOptionalString(data, 'badgeLevel', 100)
+        && isOptionalString(data, 'passwordHash', 256)
+        && isOptionalString(data, 'password', 128)
+        && (!('isFirstLogin' in data) || data.isFirstLogin is bool);
     }
 
     function isValidProgram(data) {
@@ -131,6 +134,29 @@ service cloud.firestore {
         && (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5));
     }
 
+    function isValidReport(data) {
+      return data.keys().hasAll([
+          'registrationId', 'programId', 'studentId', 'studentName',
+          'reportText', 'photoDataUrl', 'showPhotoToVisitors', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'registrationId', 'programId', 'programName', 'taskId',
+          'studentId', 'studentName', 'reportText', 'photoDataUrl',
+          'showPhotoToVisitors', 'updatedAt'
+        ])
+        && isOptionalString(data, 'id', 128)
+        && data.registrationId is string && data.registrationId.size() > 0 && data.registrationId.size() <= 128
+        && data.programId is string && data.programId.size() > 0 && data.programId.size() <= 128
+        && isOptionalString(data, 'programName', 300)
+        && isOptionalString(data, 'taskId', 128)
+        && data.studentId is string && data.studentId.size() > 0 && data.studentId.size() <= 128
+        && data.studentName is string && data.studentName.size() > 0 && data.studentName.size() <= 200
+        && data.reportText is string && data.reportText.size() > 0 && data.reportText.size() <= 80
+        && data.photoDataUrl is string && data.photoDataUrl.size() <= 160000
+        && data.showPhotoToVisitors is bool
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     match /students/{studentId} {
       allow list: if true;
       allow get: if isValidId(studentId);
@@ -157,6 +183,13 @@ service cloud.firestore {
       allow get: if isValidId(registrationId);
       allow create, update: if isValidId(registrationId) && isValidRegistration(incoming());
       allow delete: if isValidId(registrationId);
+    }
+
+    match /reports/{reportId} {
+      allow list: if true;
+      allow get: if isValidId(reportId);
+      allow create, update: if isValidId(reportId) && isValidReport(incoming());
+      allow delete: if isValidId(reportId);
     }
   }
 }

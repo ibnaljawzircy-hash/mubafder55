@@ -59,7 +59,12 @@ export const StudentRoster: React.FC<StudentRosterProps> = ({
 
   const confirmImport = () => {
     if (importPreview) {
-      onAddStudents(importPreview.students);
+      onAddStudents(
+        importPreview.students.map((s) => ({
+          ...s,
+          isFirstLogin: s.isFirstLogin ?? true,
+        }))
+      );
       setImportPreview(null);
     }
   };
@@ -81,6 +86,7 @@ export const StudentRoster: React.FC<StudentRosterProps> = ({
       completedTasksCount: 0,
       registeredDate: new Date().toISOString().split('T')[0],
       badgeLevel: 'متطوع جديد',
+      isFirstLogin: true,
     };
 
     onAddStudents([newStudent]);
@@ -185,13 +191,13 @@ export const StudentRoster: React.FC<StudentRosterProps> = ({
           </div>
 
           <div className="relative flex-1 max-w-sm">
-            <Search className="w-3.5 h-3.5 text-[#86868b] absolute right-3.5 top-2.5" />
+            <Search className="w-4 h-4 text-[#86868b] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="ابحث بالاسم، رقم الجوال، أو المدرسة..."
-              className="w-full pr-9 pl-3 py-1.5 text-[12px] bg-[#f5f5f7] border border-black/[0.08] rounded-full focus:outline-none focus:border-[#0071e3] focus:bg-white"
+              className="w-full h-10 pr-10 pl-3.5 text-[13px] bg-[#f8f9fb] border border-black/[0.08] rounded-xl focus:outline-none focus:border-[#0071e3] focus:bg-white transition-colors"
             />
           </div>
         </div>
