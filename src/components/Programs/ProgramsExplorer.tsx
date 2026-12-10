@@ -884,53 +884,43 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                           {prog.description}
                         </p>
 
-                        {/* Seat capacity summary: Total & Remaining seats (for students & supervisor) */}
+                        {/* Seat capacity summary: Live Available Seats (deducts immediately on registration) */}
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] sm:text-[12.5px] pt-0.5">
                           <span className="inline-flex items-center gap-1 text-[#6e6e73]">
                             <Users className="w-3.5 h-3.5 text-[#0071e3] shrink-0" />
-                            <span>عدد المقاعد المتاحة:</span>
-                            <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                              {seatStats.maxSeats !== null ? seatStats.maxSeats : 'مفتوح'}
-                            </strong>
+                            <span>المقاعد المتاحة:</span>
+                            {seatStats.maxSeats !== null ? (
+                              <>
+                                <strong
+                                  className={`font-mono tabular-nums ${
+                                    isLockedBySeats
+                                      ? 'text-rose-600'
+                                      : seatStats.remainingSeats !== null && seatStats.remainingSeats <= 3
+                                      ? 'text-amber-700'
+                                      : 'text-emerald-700'
+                                  }`}
+                                >
+                                  {seatStats.remainingSeats}
+                                </strong>
+                                <span className="text-[#86868b] text-[11px] font-mono tabular-nums">
+                                  من {seatStats.maxSeats}
+                                </span>
+                              </>
+                            ) : (
+                              <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                                مفتوح
+                              </strong>
+                            )}
                           </span>
 
                           <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
 
-                          {seatStats.maxSeats !== null ? (
-                            <span className="inline-flex items-center gap-1">
-                              <span className="text-[#6e6e73]">المقاعد المتبقية:</span>
-                              <strong
-                                className={`font-mono tabular-nums ${
-                                  isLockedBySeats
-                                    ? 'text-rose-600'
-                                    : seatStats.remainingSeats !== null && seatStats.remainingSeats <= 3
-                                    ? 'text-amber-700'
-                                    : 'text-emerald-700'
-                                }`}
-                              >
-                                {seatStats.remainingSeats}
-                              </strong>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[#6e6e73]">
-                              <span>المسجلون:</span>
-                              <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                                {seatStats.occupiedSeats}
-                              </strong>
-                            </span>
-                          )}
-
-                          {isEffectiveSupervisor && seatStats.maxSeats !== null && (
-                            <>
-                              <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                              <span className="inline-flex items-center gap-1 text-[#6e6e73]">
-                                <span>المشتركون:</span>
-                                <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                                  {seatStats.occupiedSeats}
-                                </strong>
-                              </span>
-                            </>
-                          )}
+                          <span className="inline-flex items-center gap-1 text-[#6e6e73]">
+                            <span>المسجلون:</span>
+                            <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                              {seatStats.occupiedSeats}
+                            </strong>
+                          </span>
                         </div>
                       </div>
 
@@ -1210,16 +1200,9 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[12.5px] sm:text-[13px]">
                     <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
                       <Users className="w-4 h-4 text-[#0071e3] shrink-0" />
-                      <span>عدد المقاعد المتاحة:</span>
-                      <strong className="font-mono tabular-nums text-[#1d1d1f]">
-                        {selectedSeatStats.maxSeats !== null ? selectedSeatStats.maxSeats : 'مفتوح'}
-                      </strong>
-                    </span>
-                    {selectedSeatStats.maxSeats !== null && (
-                      <>
-                        <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                        <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
-                          <span>المقاعد المتبقية:</span>
+                      <span>المقاعد المتاحة:</span>
+                      {selectedSeatStats.maxSeats !== null ? (
+                        <>
                           <strong
                             className={`font-mono tabular-nums ${
                               isSelectedLockedBySeats
@@ -1231,9 +1214,14 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                           >
                             {selectedSeatStats.remainingSeats}
                           </strong>
-                        </span>
-                      </>
-                    )}
+                          <span className="text-[#86868b] text-[12px] font-mono tabular-nums">
+                            من {selectedSeatStats.maxSeats}
+                          </span>
+                        </>
+                      ) : (
+                        <strong className="font-mono tabular-nums text-[#1d1d1f]">مفتوح</strong>
+                      )}
+                    </span>
                     <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
                     <span className="inline-flex items-center gap-1.5 text-[#6e6e73]">
                       <span>المسجلون:</span>
@@ -1678,17 +1666,41 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                         </div>
 
                         <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between gap-2">
-                          <div className="text-[12px] text-[#6e6e73] flex flex-wrap items-center gap-x-2">
-                            <span>
-                              عدد المقاعد المتاحة: <strong className="font-mono tabular-nums text-[#1d1d1f]">{task.maxVolunteers}</strong>
-                            </span>
-                            <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                            <span>
-                              المتبقية: <strong className={`font-mono tabular-nums ${
-                                isFull ? 'text-rose-600' : 'text-emerald-700'
-                              }`}>{Math.max(0, task.maxVolunteers - taskRegs.length)}</strong>
-                            </span>
-                          </div>
+                          {(() => {
+                            const taskRemaining = Math.max(0, task.maxVolunteers - taskRegs.length);
+                            const effectiveRemaining =
+                              programSeatStats.remainingSeats !== null
+                                ? Math.min(taskRemaining, programSeatStats.remainingSeats)
+                                : taskRemaining;
+                            return (
+                              <div className="text-[12px] text-[#6e6e73] flex flex-wrap items-center gap-x-2">
+                                <span>
+                                  المقاعد المتاحة:{' '}
+                                  <strong
+                                    className={`font-mono tabular-nums ${
+                                      isFull || effectiveRemaining === 0
+                                        ? 'text-rose-600'
+                                        : effectiveRemaining <= 3
+                                        ? 'text-amber-700'
+                                        : 'text-emerald-700'
+                                    }`}
+                                  >
+                                    {effectiveRemaining}
+                                  </strong>{' '}
+                                  <span className="text-[#86868b] text-[11px] font-mono tabular-nums">
+                                    من {task.maxVolunteers}
+                                  </span>
+                                </span>
+                                <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
+                                <span>
+                                  المسجلون:{' '}
+                                  <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                                    {taskRegs.length}
+                                  </strong>
+                                </span>
+                              </div>
+                            );
+                          })()}
 
                           {alreadyRegistered ? (
                             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">
@@ -1736,16 +1748,27 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                     return (
                       <p className="text-[12px] text-[#6e6e73] mt-1 flex flex-wrap items-center gap-x-2.5">
                         <span>
-                          عدد المقاعد المتاحة: <strong className="font-mono tabular-nums text-[#1d1d1f]">{supervisorSeats.maxSeats ?? 'مفتوح'}</strong>
+                          المقاعد المتاحة:{' '}
+                          {supervisorSeats.maxSeats !== null ? (
+                            <>
+                              <strong className={`font-mono tabular-nums ${supervisorSeats.isFull ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                {supervisorSeats.remainingSeats}
+                              </strong>{' '}
+                              <span className="text-[#86868b] font-mono tabular-nums">
+                                من {supervisorSeats.maxSeats}
+                              </span>
+                            </>
+                          ) : (
+                            <strong className="font-mono tabular-nums text-[#1d1d1f]">مفتوح</strong>
+                          )}
                         </span>
-                        {supervisorSeats.maxSeats !== null && (
-                          <>
-                            <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
-                            <span>
-                              المقاعد المتبقية: <strong className={`font-mono tabular-nums ${supervisorSeats.isFull ? 'text-rose-600' : 'text-emerald-700'}`}>{supervisorSeats.remainingSeats}</strong>
-                            </span>
-                          </>
-                        )}
+                        <span aria-hidden="true" className="text-[#c7c7cc]">·</span>
+                        <span>
+                          المسجلون:{' '}
+                          <strong className="font-mono tabular-nums text-[#1d1d1f]">
+                            {supervisorSeats.occupiedSeats}
+                          </strong>
+                        </span>
                       </p>
                     );
                   })()}

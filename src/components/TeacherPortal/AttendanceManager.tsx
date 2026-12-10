@@ -521,15 +521,16 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
                       <strong className={`font-mono tabular-nums ${progPending > 0 ? 'text-amber-600' : 'text-[#6e6e73]'}`}>{progPending}</strong>
                     </span>
                     <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1 rounded-xl border border-black/[0.06] text-[#6e6e73]">
-                      <span>عدد المقاعد المتاحة:</span>
-                      <strong className="text-[#1d1d1f] font-mono tabular-nums">{seatStats.maxSeats !== null ? seatStats.maxSeats : 'مفتوح'}</strong>
+                      <span>المقاعد المتاحة:</span>
+                      {seatStats.maxSeats !== null ? (
+                        <>
+                          <strong className={`font-mono tabular-nums ${seatStats.isFull ? 'text-rose-600' : 'text-emerald-700'}`}>{seatStats.remainingSeats}</strong>
+                          <span className="text-[#86868b] text-[11px] font-mono tabular-nums">من {seatStats.maxSeats}</span>
+                        </>
+                      ) : (
+                        <strong className="text-[#1d1d1f] font-mono tabular-nums">مفتوح</strong>
+                      )}
                     </span>
-                    {seatStats.maxSeats !== null && (
-                      <span className="inline-flex items-center gap-1.5 bg-white px-3 py-1 rounded-xl border border-black/[0.06] text-[#6e6e73]">
-                        <span>المقاعد المتبقية:</span>
-                        <strong className={`font-mono tabular-nums ${seatStats.isFull ? 'text-rose-600' : 'text-emerald-700'}`}>{seatStats.remainingSeats}</strong>
-                      </span>
-                    )}
                     <span className="inline-flex items-center gap-1.5 bg-sky-50/70 px-3 py-1 rounded-xl border border-sky-200/70 text-[#0071e3] font-semibold">
                       <span>الساعات:</span>
                       <strong className="font-mono tabular-nums">{defaultHours} ساعات</strong>

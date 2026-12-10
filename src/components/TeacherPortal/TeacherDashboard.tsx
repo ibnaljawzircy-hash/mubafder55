@@ -471,9 +471,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 <tr>
                   <th className="p-3">المبادرة</th>
                   <th className="p-3">المجال والتاريخ</th>
-                  <th className="p-3 text-center">عدد المقاعد المتاحة</th>
+                  <th className="p-3 text-center">إجمالي المقاعد</th>
                   <th className="p-3 text-center">المسجلون</th>
-                  <th className="p-3 text-center">المقاعد المتبقية</th>
+                  <th className="p-3 text-center">المقاعد المتاحة</th>
                   <th className="p-3 text-center">الحالة</th>
                 </tr>
               </thead>

@@ -167,7 +167,8 @@ export const getProgramSeatStats = (
   tasks: VolunteerTask[],
   registrations: VolunteerRegistration[]
 ): ProgramSeatStats => {
-  const progTaskIds = new Set(tasks.filter((t) => t.programId === program.id).map((t) => t.id));
+  const progTasks = tasks.filter((t) => t.programId === program.id);
+  const progTaskIds = new Set(progTasks.map((t) => t.id));
   const activeRegistrations = registrations.filter(
     (r) =>
       (r.programId === program.id || progTaskIds.has(r.taskId)) &&
@@ -175,8 +176,16 @@ export const getProgramSeatStats = (
       r.attendanceStatus !== 'absent'
   );
   const occupiedSeats = new Set(activeRegistrations.map((r) => r.studentId)).size;
-  const maxSeats =
+
+  const explicitMaxSeats =
     typeof program.maxSeats === 'number' && program.maxSeats > 0 ? program.maxSeats : null;
+  const tasksTotalSeats = progTasks
+    .filter((t) => t.status !== 'cancelled')
+    .reduce(
+      (sum, t) => sum + (typeof t.maxVolunteers === 'number' && t.maxVolunteers > 0 ? t.maxVolunteers : 0),
+      0
+    );
+  const maxSeats = explicitMaxSeats ?? (tasksTotalSeats > 0 ? tasksTotalSeats : null);
   const remainingSeats = maxSeats !== null ? Math.max(0, maxSeats - occupiedSeats) : null;
   const isFull = maxSeats !== null && occupiedSeats >= maxSeats;
 
