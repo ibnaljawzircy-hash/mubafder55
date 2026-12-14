@@ -28,7 +28,7 @@ interface StudentReportModalProps {
   studentName: string;
   existingReport?: StudentReport;
   isAdminMode?: boolean;
-  onSaveReport: (report: StudentReport) => void;
+  onSaveReport: (report: StudentReport) => Promise<boolean | void> | boolean | void;
 }
 
 export const StudentReportModal: React.FC<StudentReportModalProps> = ({
@@ -55,6 +55,7 @@ export const StudentReportModal: React.FC<StudentReportModalProps> = ({
     existingReport?.showPhotoToVisitors ?? false
   );
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -112,8 +113,9 @@ export const StudentReportModal: React.FC<StudentReportModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isProcessing) return;
     setError(null);
 
     const cleanedText = normalizeMaxThreeWords(reportText);
@@ -127,21 +129,33 @@ export const StudentReportModal: React.FC<StudentReportModalProps> = ({
       return;
     }
 
-    onSaveReport({
-      id: registrationId,
-      registrationId,
-      programId,
-      programName,
-      taskId,
-      studentId,
-      studentName,
-      reportText: cleanedText,
-      photoDataUrl,
-      showPhotoToVisitors: photoDataUrl ? showPhotoToVisitors : false,
-      updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    });
+    setIsSaving(true);
+    try {
+      const saved = await onSaveReport({
+        id: registrationId,
+        registrationId,
+        programId,
+        programName: programName.slice(0, 300),
+        taskId,
+        studentId,
+        studentName: studentName.slice(0, 200),
+        reportText: cleanedText.slice(0, 80),
+        photoDataUrl,
+        showPhotoToVisitors: photoDataUrl ? showPhotoToVisitors : false,
+        updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      });
 
-    onClose();
+      if (saved === false) {
+        setError('تعذر حفظ التقرير والصورة في السحابة، يرجى التحقق من الاتصال والمحاولة مرة أخرى.');
+        return;
+      }
+
+      onClose();
+    } catch {
+      setError('حدث خطأ أثناء حفظ التقرير، يرجى المحاولة مرة أخرى.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -328,8 +342,8 @@ export const StudentReportModal: React.FC<StudentReportModalProps> = ({
                 </span>
                 <span className="text-[11px] text-[#86868b] block">
                   {showPhotoToVisitors
-                    ? 'الصورة ظاهرة للزائرين والإدارة'
-                    : 'مخفية عن الزائرين · ظاهرة للإدارة دائماً'}
+                    ? 'الصورة ظاهرة للزائرين ولك وللإدارة'
+                    : 'الوضع الافتراضي: مخفية عن الزائرين · ظاهرة لك وللإدارة فقط'}
                 </span>
               </div>
             </div>
@@ -362,16 +376,24 @@ export const StudentReportModal: React.FC<StudentReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[44px] px-4 py-2 text-[13px] font-semibold text-[#1d1d1f] bg-[#f5f5f7] hover:bg-[#e8e8ed] rounded-2xl transition-colors cursor-pointer"
+            disabled={isSaving}
+            className="flex-1 min-h-[44px] px-4 py-2 text-[13px] font-semibold text-[#1d1d1f] bg-[#f5f5f7] hover:bg-[#e8e8ed] disabled:opacity-50 rounded-2xl transition-colors cursor-pointer"
           >
             إلغاء
           </button>
           <button
             type="submit"
-            disabled={isProcessing}
-            className="flex-1 min-h-[44px] px-5 py-2 bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-50 text-white text-[13px] font-semibold rounded-2xl transition-colors cursor-pointer"
+            disabled={isProcessing || isSaving}
+            className="flex-1 min-h-[44px] px-5 py-2 bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-50 text-white text-[13px] font-semibold rounded-2xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
           >
-            حفظ التقرير
+            {isSaving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>جاري الحفظ...</span>
+              </>
+            ) : (
+              <span>حفظ التقرير</span>
+            )}
           </button>
         </div>
       </form>

@@ -49,7 +49,7 @@ interface AttendanceManagerProps {
   onAddStudentToTask: (taskId: string, studentId: string) => void;
   onUncertifyHours?: (registrationId: string) => void;
   onDeleteRegistration?: (registrationId: string) => void;
-  onSaveReport?: (report: StudentReport) => void;
+  onSaveReport?: (report: StudentReport) => Promise<boolean | void> | boolean | void;
   onDeleteReportPhoto?: (reportId: string) => void;
 }
 
@@ -1321,9 +1321,12 @@ export const AttendanceManager: React.FC<AttendanceManagerProps> = ({
           studentName={editingReport.studentName}
           existingReport={editingReport}
           isAdminMode
-          onSaveReport={(updated) => {
-            onSaveReport(updated);
-            setEditingReport(null);
+          onSaveReport={async (updated) => {
+            const ok = await onSaveReport(updated);
+            if (ok !== false) {
+              setEditingReport(null);
+            }
+            return ok;
           }}
         />
       )}

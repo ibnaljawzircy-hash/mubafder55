@@ -1027,18 +1027,24 @@ export default function App() {
     );
   };
 
-  // Save or update student concise report + compressed landscape photo
-  const handleSaveReport = (report: StudentReport) => {
+  // Save or update student concise report + compressed landscape photo (verified cloud write)
+  const handleSaveReport = async (report: StudentReport): Promise<boolean> => {
+    const res = await saveReportToFirestore(report);
+    if (!res.ok) {
+      showToast('تعذر حفظ التقرير والصورة في السحابة، يرجى المحاولة مرة أخرى');
+      return false;
+    }
+
     setReports((prev) => {
       const exists = prev.some((r) => r.id === report.id);
       return exists ? prev.map((r) => (r.id === report.id ? report : r)) : [report, ...prev];
     });
-    saveReportToFirestore(report);
-    showToast('تم حفظ التقرير والصورة بنجاح');
+    showToast('تم حفظ التقرير والصورة وتوثيقها بنجاح');
+    return true;
   };
 
-  // Toggle visitor visibility for a student's report photo
-  const handleToggleReportVisibility = (reportId: string, showPhotoToVisitors: boolean) => {
+  // Toggle visitor visibility for a student's report photo (verified cloud write)
+  const handleToggleReportVisibility = async (reportId: string, showPhotoToVisitors: boolean) => {
     const existing = reports.find((r) => r.id === reportId);
     if (!existing) return;
     const updated: StudentReport = {
@@ -1047,16 +1053,21 @@ export default function App() {
       updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     };
     setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
-    saveReportToFirestore(updated);
+    const res = await saveReportToFirestore(updated);
+    if (!res.ok) {
+      setReports((prev) => prev.map((r) => (r.id === reportId ? existing : r)));
+      showToast('تعذر تحديث حالة إظهار الصورة في السحابة، يرجى المحاولة مرة أخرى');
+      return;
+    }
     showToast(
       showPhotoToVisitors
         ? 'تم إظهار الصورة للزائرين'
-        : 'تم إخفاء الصورة عن الزائرين (تبقى ظاهرة للإدارة)'
+        : 'تم إخفاء الصورة عن الزائرين (تبقى ظاهرة لك وللإدارة)'
     );
   };
 
   // Administration action: delete student's photo while keeping their report text
-  const handleDeleteReportPhoto = (reportId: string) => {
+  const handleDeleteReportPhoto = async (reportId: string) => {
     const existing = reports.find((r) => r.id === reportId);
     if (!existing) return;
     const updated: StudentReport = {
@@ -1066,7 +1077,12 @@ export default function App() {
       updatedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     };
     setReports((prev) => prev.map((r) => (r.id === reportId ? updated : r)));
-    saveReportToFirestore(updated);
+    const res = await saveReportToFirestore(updated);
+    if (!res.ok) {
+      setReports((prev) => prev.map((r) => (r.id === reportId ? existing : r)));
+      showToast('تعذر حذف الصورة من السحابة، يرجى المحاولة مرة أخرى');
+      return;
+    }
     showToast('تم حذف الصورة بنجاح مع الإبقاء على التقرير');
   };
 

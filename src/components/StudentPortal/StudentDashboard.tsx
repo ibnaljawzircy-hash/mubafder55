@@ -11,6 +11,7 @@ import {
   QrCode,
   Star,
   UserCheck,
+  X,
 } from 'lucide-react';
 import {
   ActivityProgram,
@@ -33,7 +34,7 @@ interface StudentDashboardProps {
   onViewCertificate: () => void;
   onExploreTasks: () => void;
   onRateRegistration?: (registrationId: string, rating: number) => void;
-  onSaveReport?: (report: StudentReport) => void;
+  onSaveReport?: (report: StudentReport) => Promise<boolean | void> | boolean | void;
   onToggleReportVisibility?: (reportId: string, showPhotoToVisitors: boolean) => void;
 }
 
@@ -60,6 +61,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     taskId: string;
     existingReport?: StudentReport;
   } | null>(null);
+  const [previewReport, setPreviewReport] = useState<StudentReport | null>(null);
 
   const studentRegs = registrations.filter((r) => r.studentId === student.id);
 
@@ -319,7 +321,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   {(reg.attendanceStatus === 'completed' ||
                     reg.approvalStatus === 'approved' ||
                     reg.attendanceStatus === 'attended') &&
-                    onSaveReport && (() => {
+                    onSaveReport ? (() => {
                       const existingReport = reports.find(
                         (rep) => rep.registrationId === reg.id || rep.id === reg.id
                       );
@@ -332,20 +334,30 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           {existingReport ? (
                             <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-2.5 bg-[#f5f5f7] rounded-2xl border border-black/[0.05]">
                               {existingReport.photoDataUrl ? (
-                                <div className="w-28 aspect-video rounded-xl overflow-hidden border border-black/[0.06] shrink-0 bg-white">
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewReport(existingReport)}
+                                  className="w-32 aspect-video rounded-xl overflow-hidden border border-black/[0.08] shrink-0 bg-white relative group cursor-pointer block"
+                                  title="اضغط لمعاينة الصورة بحجم أكبر"
+                                >
                                   <img
                                     src={existingReport.photoDataUrl}
                                     alt="صورة التوثيق"
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                                   />
-                                </div>
+                                </button>
                               ) : null}
 
                               <div className="flex-1 min-w-0 space-y-1.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span className="text-[12.5px] font-bold text-[#1d1d1f]">
                                     «{existingReport.reportText}»
                                   </span>
+                                  {existingReport.updatedAt && (
+                                    <span className="text-[10.5px] text-[#86868b] font-mono tabular-nums">
+                                      {existingReport.updatedAt}
+                                    </span>
+                                  )}
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -367,12 +379,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                       {existingReport.showPhotoToVisitors ? (
                                         <>
                                           <Eye className="w-3 h-3" />
-                                          <span>الصورة ظاهرة للزائرين</span>
+                                          <span>ظاهرة للزائرين</span>
                                         </>
                                       ) : (
                                         <>
                                           <EyeOff className="w-3 h-3" />
-                                          <span>مخفية عن الزائرين</span>
+                                          <span>مخفية عن الزائرين (ظاهرة لك وللإدارة)</span>
                                         </>
                                       )}
                                     </button>
@@ -416,7 +428,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                           )}
                         </div>
                       );
-                    })()}
+                    })() : reg.approvalStatus !== 'rejected' && onSaveReport ? (
+                      <div className="pt-2 mt-2 border-t border-black/[0.04]">
+                        <span className="text-[11px] text-[#86868b] inline-flex items-center gap-1">
+                          <Camera className="w-3 h-3" />
+                          <span>يتاح رفع التقرير والصورة فور موافقة المشرف</span>
+                        </span>
+                      </div>
+                    ) : null}
                 </div>
 
                 <div className="text-left sm:text-right font-mono tabular-nums self-end sm:self-center">
@@ -443,6 +462,69 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           existingReport={reportModalTarget.existingReport}
           onSaveReport={onSaveReport}
         />
+      )}
+
+      {/* Student Own Photo Lightbox Preview */}
+      {previewReport && previewReport.photoDataUrl && (
+        <div
+          onClick={() => setPreviewReport(null)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#ffffff] rounded-3xl max-w-xl w-full p-4 sm:p-5 shadow-2xl border border-black/[0.08] space-y-3 relative"
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewReport(null)}
+              className="absolute top-4 left-4 p-1.5 text-[#86868b] hover:text-[#1d1d1f] hover:bg-black/[0.06] rounded-full transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="pl-8">
+              <h4 className="text-base font-bold text-[#1d1d1f]">{previewReport.programName}</h4>
+              {previewReport.updatedAt && (
+                <p className="text-[11.5px] text-[#86868b] font-mono tabular-nums">
+                  تاريخ التوثيق: {previewReport.updatedAt}
+                </p>
+              )}
+            </div>
+
+            <div className="aspect-video w-full rounded-2xl overflow-hidden border border-black/[0.08] bg-[#f5f5f7]">
+              <img
+                src={previewReport.photoDataUrl}
+                alt="معاينة صورة التوثيق"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-[13.5px] font-bold text-[#1d1d1f] bg-[#f5f5f7] px-3.5 py-1.5 rounded-full">
+                «{previewReport.reportText}»
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  previewReport.showPhotoToVisitors
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
+                {previewReport.showPhotoToVisitors ? (
+                  <>
+                    <Eye className="w-3 h-3" />
+                    <span>ظاهرة للزائرين</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3 h-3" />
+                    <span>مخفية عن الزائرين · ظاهرة لك وللإدارة</span>
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

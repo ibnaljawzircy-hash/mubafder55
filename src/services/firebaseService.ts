@@ -330,11 +330,18 @@ export function subscribeToReports(onUpdate: (reports: StudentReport[]) => void)
   );
 }
 
-export async function saveReportToFirestore(report: StudentReport) {
+export async function saveReportToFirestore(
+  report: StudentReport
+): Promise<{ ok: boolean; error?: string }> {
   try {
     await setDoc(doc(db, REPORTS_COLLECTION, report.id), stripUndefined({ ...report }));
+    return { ok: true };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `${REPORTS_COLLECTION}/${report.id}`);
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 

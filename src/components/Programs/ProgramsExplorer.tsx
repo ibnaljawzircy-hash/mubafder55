@@ -3,6 +3,7 @@ import {
   Award,
   BookOpen,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -70,7 +71,7 @@ interface ProgramsExplorerProps {
   onApproveRegistration?: (registrationId: string) => void;
   onRejectRegistration?: (registrationId: string) => void;
   onCertifyHours?: (registrationId: string, hours?: number) => void;
-  onSaveReport?: (report: StudentReport) => void;
+  onSaveReport?: (report: StudentReport) => Promise<boolean | void> | boolean | void;
   onDeleteReportPhoto?: (reportId: string) => void;
   onOpenCertificate?: () => void;
   onOpenMyTasks?: () => void;
@@ -121,6 +122,13 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
   const [isImportExcelOpen, setIsImportExcelOpen] = useState(false);
   const [previewReport, setPreviewReport] = useState<StudentReport | null>(null);
   const [editingReport, setEditingReport] = useState<StudentReport | null>(null);
+  const [studentReportModalTarget, setStudentReportModalTarget] = useState<{
+    registrationId: string;
+    programId: string;
+    programName: string;
+    taskId: string;
+    existingReport?: StudentReport;
+  } | null>(null);
   const [deletingPhotoReport, setDeletingPhotoReport] = useState<StudentReport | null>(null);
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false);
   const [programToEdit, setProgramToEdit] = useState<ActivityProgram | null>(null);
@@ -1301,33 +1309,91 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
             );
           })()}
 
-          {/* If Logged-in Student has joined: show their status banner */}
-          {currentStudentProgramReg && (
-            <div className="animate-in fade-in duration-200">
-              {currentStudentProgramReg.attendanceStatus === 'completed' ? (
-                <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3">
-                  <Award className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-semibold text-[13px]">
-                    تم اعتماد ساعاتك ({currentStudentProgramReg.hoursAwarded} ساعات)
-                  </span>
-                </div>
-              ) : currentStudentProgramReg.approvalStatus === 'approved' || currentStudentProgramReg.attendanceStatus === 'attended' ? (
-                <div className="flex items-center gap-2.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl px-4 py-3">
-                  <Check className="w-4 h-4 text-sky-600 shrink-0" />
-                  <span className="font-semibold text-[13px]">
-                    تمت موافقة المشرف على انضمامك
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3">
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span className="font-semibold text-[13px]">
-                    طلب انضمامك بانتظار موافقة المشرف
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
+          {/* If Logged-in Student has joined: show their status banner + direct report/photo action */}
+          {currentStudentProgramReg && (() => {
+            const isApprovedOrCompleted =
+              currentStudentProgramReg.attendanceStatus === 'completed' ||
+              currentStudentProgramReg.approvalStatus === 'approved' ||
+              currentStudentProgramReg.attendanceStatus === 'attended';
+            const myReport = reports.find(
+              (rep) =>
+                rep.registrationId === currentStudentProgramReg.id ||
+                rep.id === currentStudentProgramReg.id ||
+                (rep.studentId === currentStudent?.id && rep.programId === selectedProgram.id)
+            );
+
+            return (
+              <div className="animate-in fade-in duration-200">
+                {currentStudentProgramReg.attendanceStatus === 'completed' ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <Award className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="font-semibold text-[13px]">
+                        تم اعتماد ساعاتك ({currentStudentProgramReg.hoursAwarded} ساعات)
+                      </span>
+                    </div>
+                    {onSaveReport && currentStudent && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudentReportModalTarget({
+                            registrationId: currentStudentProgramReg.id,
+                            programId: selectedProgram.id,
+                            programName: selectedProgram.name,
+                            taskId: currentStudentProgramReg.taskId,
+                            existingReport: myReport,
+                          })
+                        }
+                        className="px-3.5 py-1.5 bg-white hover:bg-emerald-100/70 text-emerald-800 border border-emerald-300/80 text-[12px] font-semibold rounded-full transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>{myReport ? 'تعديل تقريري وصورتي' : 'رفع تقرير مختصر وصورة'}</span>
+                      </button>
+                    )}
+                  </div>
+                ) : isApprovedOrCompleted ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <Check className="w-4 h-4 text-sky-600 shrink-0" />
+                      <span className="font-semibold text-[13px]">
+                        تمت موافقة المشرف على انضمامك
+                      </span>
+                    </div>
+                    {onSaveReport && currentStudent && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudentReportModalTarget({
+                            registrationId: currentStudentProgramReg.id,
+                            programId: selectedProgram.id,
+                            programName: selectedProgram.name,
+                            taskId: currentStudentProgramReg.taskId,
+                            existingReport: myReport,
+                          })
+                        }
+                        className="px-3.5 py-1.5 bg-white hover:bg-sky-100/70 text-sky-800 border border-sky-300/80 text-[12px] font-semibold rounded-full transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-sky-700" />
+                        <span>{myReport ? 'تعديل تقريري وصورتي' : 'رفع تقرير مختصر وصورة'}</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span className="font-semibold text-[13px]">
+                        طلب انضمامك بانتظار موافقة المشرف
+                      </span>
+                    </div>
+                    <span className="text-[11.5px] text-amber-800/80">
+                      يتاح رفع التقرير والصورة فور الموافقة
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Participants & Reports Section (Horizontal Layout: Large Name + Phrase + Initiative Name beside Photo) */}
           {(() => {
@@ -1354,6 +1420,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
               isCompleted: boolean;
               hoursAwarded: number;
               report?: StudentReport;
+              isOwner: boolean;
               canViewPhoto: boolean;
             };
 
@@ -1382,6 +1449,12 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
               const existing = participantMap.get(reg.studentId);
               const isCompleted = reg.attendanceStatus === 'completed';
               const hoursAwarded = isCompleted ? reg.hoursAwarded || 0 : 0;
+              const isOwner = Boolean(
+                currentStudent &&
+                  (currentStudent.id === reg.studentId ||
+                    (currentStudent.mobile &&
+                      (reg.studentMobile === currentStudent.mobile || stu?.mobile === currentStudent.mobile)))
+              );
 
               if (!existing) {
                 participantMap.set(reg.studentId, {
@@ -1391,23 +1464,26 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   isCompleted,
                   hoursAwarded,
                   report: matchedReport,
+                  isOwner,
                   canViewPhoto: Boolean(
                     matchedReport &&
                       matchedReport.photoDataUrl &&
-                      (isEffectiveSupervisor || matchedReport.showPhotoToVisitors)
+                      (isEffectiveSupervisor || isOwner || matchedReport.showPhotoToVisitors)
                   ),
                 });
               } else {
                 const mergedReport = existing.report || matchedReport;
+                const mergedOwner = existing.isOwner || isOwner;
                 participantMap.set(reg.studentId, {
                   ...existing,
                   isCompleted: existing.isCompleted || isCompleted,
                   hoursAwarded: existing.hoursAwarded + hoursAwarded,
                   report: mergedReport,
+                  isOwner: mergedOwner,
                   canViewPhoto: Boolean(
                     mergedReport &&
                       mergedReport.photoDataUrl &&
-                      (isEffectiveSupervisor || mergedReport.showPhotoToVisitors)
+                      (isEffectiveSupervisor || mergedOwner || mergedReport.showPhotoToVisitors)
                   ),
                 });
               }
@@ -1425,6 +1501,11 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                     : stu?.stage === 'intermediate'
                     ? 'المتوسطة'
                     : '');
+                const isOwner = Boolean(
+                  currentStudent &&
+                    (currentStudent.id === rep.studentId ||
+                      (stu?.mobile && currentStudent.mobile === stu.mobile))
+                );
                 participantMap.set(rep.studentId, {
                   key: rep.studentId || rep.id,
                   studentName: stu?.name || rep.studentName || 'طالب مشارك',
@@ -1432,8 +1513,9 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   isCompleted: true,
                   hoursAwarded: 0,
                   report: rep,
+                  isOwner,
                   canViewPhoto: Boolean(
-                    rep.photoDataUrl && (isEffectiveSupervisor || rep.showPhotoToVisitors)
+                    rep.photoDataUrl && (isEffectiveSupervisor || isOwner || rep.showPhotoToVisitors)
                   ),
                 });
               }
@@ -1534,7 +1616,7 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                           )}
                         </div>
 
-                        {/* Left side (RTL): Landscape Photo beside Name (ONLY when allowed by student or viewed by supervisor) */}
+                        {/* Left side (RTL): Landscape Photo beside Name (ONLY for Admin, Student Owner, or Visitors when explicitly allowed) */}
                         {item.report && item.report.photoDataUrl && item.canViewPhoto && (
                           <button
                             type="button"
@@ -1546,10 +1628,10 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                               alt={`توثيق ${item.studentName}`}
                               className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                             />
-                            {isEffectiveSupervisor && !item.report.showPhotoToVisitors && (
+                            {(isEffectiveSupervisor || item.isOwner) && !item.report.showPhotoToVisitors && (
                               <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/75 text-white">
                                 <EyeOff className="w-2.5 h-2.5" />
-                                <span>مخفية</span>
+                                <span>{isEffectiveSupervisor ? 'مخفية عن الزائرين' : 'مخفية (ظاهرة لك وللإدارة)'}</span>
                               </span>
                             )}
                           </button>
@@ -1968,10 +2050,18 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[13.5px] font-bold text-[#1d1d1f] bg-[#f5f5f7] px-3.5 py-1.5 rounded-full">
-                «{previewReport.reportText}»
-              </span>
-              {isEffectiveSupervisor && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13.5px] font-bold text-[#1d1d1f] bg-[#f5f5f7] px-3.5 py-1.5 rounded-full">
+                  «{previewReport.reportText}»
+                </span>
+                {previewReport.updatedAt && (
+                  <span className="text-[11px] text-[#86868b] font-mono tabular-nums">
+                    {previewReport.updatedAt}
+                  </span>
+                )}
+              </div>
+              {(isEffectiveSupervisor ||
+                (currentStudent && currentStudent.id === previewReport.studentId)) && (
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
                     previewReport.showPhotoToVisitors
@@ -1987,7 +2077,11 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
                   ) : (
                     <>
                       <EyeOff className="w-3 h-3" />
-                      <span>مخفية عن الزائرين · ظاهرة للإدارة</span>
+                      <span>
+                        {isEffectiveSupervisor
+                          ? 'مخفية عن الزائرين · ظاهرة للإدارة'
+                          : 'مخفية عن الزائرين · ظاهرة لك وللإدارة'}
+                      </span>
                     </>
                   )}
                 </span>
@@ -2044,9 +2138,34 @@ export const ProgramsExplorer: React.FC<ProgramsExplorerProps> = ({
           studentName={editingReport.studentName}
           existingReport={editingReport}
           isAdminMode
-          onSaveReport={(updated) => {
-            onSaveReport(updated);
-            setEditingReport(null);
+          onSaveReport={async (updated) => {
+            const ok = await onSaveReport(updated);
+            if (ok !== false) {
+              setEditingReport(null);
+            }
+            return ok;
+          }}
+        />
+      )}
+
+      {/* Logged-in Student Direct Report & Photo Upload Modal inside Initiative Details */}
+      {!isEffectiveSupervisor && currentStudent && studentReportModalTarget && onSaveReport && (
+        <StudentReportModal
+          isOpen={!!studentReportModalTarget}
+          onClose={() => setStudentReportModalTarget(null)}
+          registrationId={studentReportModalTarget.registrationId}
+          programId={studentReportModalTarget.programId}
+          programName={studentReportModalTarget.programName}
+          taskId={studentReportModalTarget.taskId}
+          studentId={currentStudent.id}
+          studentName={currentStudent.name}
+          existingReport={studentReportModalTarget.existingReport}
+          onSaveReport={async (updated) => {
+            const ok = await onSaveReport(updated);
+            if (ok !== false) {
+              setStudentReportModalTarget(null);
+            }
+            return ok;
           }}
         />
       )}
